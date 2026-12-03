@@ -410,3 +410,12 @@ code { background: var(--soft); border-radius: 6px; padding: 1px 5px; font-size:
 .btn.outline:disabled { background: var(--soft); color: var(--muted); }
 .perm-card.bad { flex-wrap: wrap; }
 .perm-card.bad .btn { width: 100%; height: 42px; }
+
+.btn.ghost-light { background: transparent; color: #fff; border: 1px solid #3A3A3A; margin-top: 10px; }
+.backup-card { display: none; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); }
+.backup-card.on { display: flex; }
+.backup-card .bk-ic { width: 40px; height: 40px; border-radius: 12px; background: var(--soft); display: grid; place-items: center; flex: none; }
+.backup-card .bk-txt { flex: 1; min-width: 0; }
+.backup-card .bk-txt b { display: block; font-weight: 500; font-size: 14.5px; }
+.backup-card .bk-txt small { color: var(--muted); font-size: 12px; }
+.backup-card .btn { height: 36px; padding: 0 14px; font-size: 13px; }

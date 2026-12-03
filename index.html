@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="JEF Finanças">
   <meta name="theme-color" content="#F2F2F0">
@@ -42,6 +44,7 @@
     <p>Controle seu dinheiro falando. Como quer ser chamado?</p>
     <label class="ob-field"><span>Seu nome</span><input id="obName" placeholder="Seu nome" autocomplete="given-name" enterkeyhint="go"></label>
     <button class="btn light wide" id="obStart">Começar</button>
+    <label class="btn ghost-light wide" id="obRestore"><i data-ic="upload"></i>Já usei antes? Restaurar meu extrato<input type="file" id="obRestoreFile" accept=".xlsx,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
     <small>Tudo começa em R$ 0,00. Você vai adicionando por voz.</small>
   </div>
 </section>
@@ -137,7 +140,7 @@
   </header>
 
   <div class="safari-banner" id="safariBanner">
-    <span>Nova versão: para o registro automático funcionar, mude o app para o Safari.</span>
+    <span id="bannerText">Instale o app na Tela de Início para usar em tela cheia.</span>
     <button id="bannerHow">Como</button>
   </div>
 
@@ -146,6 +149,7 @@
     <section class="view active" id="v-home">
       <div class="month" data-month></div>
       <article class="card" id="totalCard"></article>
+      <article class="card backup-card" id="backupCard"></article>
       <article class="card dark" id="summaryCard"></article>
       <article class="card" id="remCard"></article>
       <button class="voice-cta" data-voice>
@@ -209,41 +213,28 @@
       </article>
 
       <article class="card" id="autoCard">
-        <h3>Registro automático (sem digitar)</h3>
-        <p class="hint">O app <b>Atalhos</b> do iPhone avisa o JEF sozinho quando chega um SMS do banco, um e-mail do banco ou quando você paga com Apple Pay. Configure uma vez:</p>
-
+        <h3>Registro do banco com 1 toque</h3>
+        <p class="hint">O iPhone não deixa nenhum app ler notificações de outro app. Com o app <b>Atalhos</b>, a mensagem do banco já fica pronta, e no JEF é só tocar em <b>Adicionar do banco</b>.</p>
         <div class="auto-block">
-          <b class="auto-h">💬 SMS do banco (Pix, transferência, compra)</b>
+          <b class="auto-h">💬 SMS do banco</b>
           <ol class="auto-steps">
-            <li>Atalhos → <b>Automação</b> → <b>+</b> → <b>Mensagem</b></li>
-            <li>“Mensagem contém”: <b>R$</b> → <b>Executar Imediatamente</b> → Seguinte</li>
-            <li>Ação <b>Codificar URL</b> → toque na variável e escolha <b>Mensagem</b></li>
-            <li>Ação <b>Abrir URLs</b> → cole o link abaixo e, no fim, coloque a variável <b>Texto codificado</b></li>
-          </ol>
-          <button class="btn outline wide sm-btn" data-copylink="add"><i data-ic="copy"></i>Copiar link do SMS</button>
-        </div>
-
-        <div class="auto-block">
-          <b class="auto-h">📧 E-mail do banco</b>
-          <ol class="auto-steps">
-            <li>Atalhos → Automação → <b>+</b> → <b>E-mail</b> → em Remetente, escolha o e-mail do banco → <b>Executar Imediatamente</b></li>
-            <li><b>Codificar URL</b> com o <b>Assunto</b> do e-mail (ou o Corpo)</li>
-            <li><b>Abrir URLs</b> → mesmo link do SMS + <b>Texto codificado</b></li>
+            <li>Atalhos → <b>Automação</b> → <b>+</b> → <b>Mensagem</b> → “Mensagem contém”: <b>R$</b> → <b>Executar Imediatamente</b></li>
+            <li>Ação <b>Copiar para Área de Transferência</b> → <b>Mensagem</b></li>
+            <li>Ação <b>Mostrar Notificação</b>: “Toque no JEF para registrar”</li>
           </ol>
         </div>
-
         <div class="auto-block">
-          <b class="auto-h">💳 Compras no Apple Pay</b>
+          <b class="auto-h">💳 Apple Pay</b>
           <ol class="auto-steps">
-            <li>Atalhos → Automação → <b>+</b> → <b>Transação</b> → escolha seus cartões → <b>Executar Imediatamente</b></li>
-            <li><b>Codificar URL</b> com o <b>Comerciante</b></li>
-            <li><b>Abrir URLs</b> → cole o link abaixo, coloque <b>Quantia</b> depois de <code>valor=</code> e o <b>Texto codificado</b> depois de <code>loja=</code></li>
+            <li>Atalhos → Automação → <b>+</b> → <b>Transação</b> → seus cartões → <b>Executar Imediatamente</b></li>
+            <li>Ação <b>Texto</b>: <code>Compra Apple Pay R$ [Quantia] em [Comerciante]</code></li>
+            <li><b>Copiar para Área de Transferência</b> → <b>Texto</b> · <b>Mostrar Notificação</b></li>
           </ol>
-          <button class="btn outline wide sm-btn" data-copylink="pay"><i data-ic="copy"></i>Copiar link do Apple Pay</button>
         </div>
-
-        <p class="hint">Quando chegar, o JEF abre por um instante, registra e mostra “Registrado ✓”. Repetições são ignoradas.<br>Banco que só manda notificação no app dele (sem SMS/e-mail): copie a notificação e toque em <b>Adicionar do banco</b>.</p>
-        <button class="btn dark wide" id="btnTestAuto">Testar agora</button>
+        <div class="auto-block">
+          <b class="auto-h">🔔 Notificação do app do banco</b>
+          <p class="hint">Toque e segure a notificação, copie e abra o JEF. Aparece “Adicionar” no topo.</p>
+        </div>
       </article>
 
       <article class="card">
@@ -256,19 +247,14 @@
       <article class="card">
         <h3>Seus dados no iPhone</h3>
         <p class="hint" id="storageInfo">Os dados ficam salvos só neste aparelho, sem conta.</p>
-        <div class="btn-row">
-          <button class="btn dark" id="btnCopyData"><i data-ic="copy"></i>Copiar dados</button>
-          <button class="btn outline" id="btnPasteData"><i data-ic="paste"></i>Colar dados</button>
-        </div>
-        <p class="hint">Usou no Safari antes de instalar? Lá, toque em <b>Copiar dados</b>. Depois, aqui no app, toque em <b>Colar dados</b>.</p>
-        <div class="btn-row" style="margin-top:12px">
-          <button class="btn outline" id="btnExport"><i data-ic="download"></i>Backup</button>
-          <label class="btn outline"><i data-ic="upload"></i>Restaurar<input type="file" id="fileImport" accept="application/json,.json" hidden></label>
-        </div>
+        <p class="hint">Salve o <b>Extrato do JEF</b> no app <b>Arquivos</b>, de preferência no <b>iCloud Drive</b>. É uma planilha com todos os seus registros. Se apagar o app ou trocar de iPhone, toque em <b>Restaurar meu extrato</b> e tudo volta.</p>
+        <button class="btn dark wide" id="btnSaveExtrato"><i data-ic="download"></i>Salvar extrato no iPhone</button>
+        <label class="btn outline wide" id="btnRestore"><i data-ic="upload"></i>Restaurar meu extrato<input type="file" id="fileRestore" accept=".xlsx,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
+        <p class="hint" id="lastBackupInfo"></p>
       </article>
 
       <button class="btn danger wide" id="btnWipe">Apagar todos os dados</button>
-      <p class="version">JEF Finanças · v7.0</p>
+      <p class="version">JEF Finanças · v8.0</p>
     </section>
   </main>
 

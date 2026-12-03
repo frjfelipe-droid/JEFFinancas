@@ -155,7 +155,8 @@
     $('#avatar').textContent = (S.name || 'J').trim().charAt(0).toUpperCase();
     document.body.classList.toggle('hide', !!S.hide);
     $('#btnEye').innerHTML = ic(S.hide ? 'eyeoff' : 'eye');
-    $('#safariBanner').classList.toggle('on', standalone);
+    $('#safariBanner').classList.toggle('on', isIOS && !standalone);
+    $('#bannerText').textContent = S.tx.length ? 'Agora o JEF é um app de tela cheia. Leve seus dados para ele.' : 'Instale o app na Tela de Início para usar em tela cheia.';
   }
   function renderMonth() {
     $$('[data-month]').forEach((el) => {
@@ -257,7 +258,7 @@
   }
   function renderStorageInfo() {
     const el = $('#storageInfo'); if (!el) return;
-    const where = standalone ? 'neste app do iPhone' : 'neste navegador';
+    const where = standalone ? 'neste iPhone' : 'neste navegador';
     el.innerHTML = `${S.tx.length} registro${S.tx.length === 1 ? '' : 's'} salvo${S.tx.length === 1 ? '' : 's'} ${where}, sem conta.` + (persisted ? ' Armazenamento protegido ✓' : '');
   }
   /* ---------- lembretes ---------- */
@@ -380,7 +381,7 @@
 
   function render() {
     showScreens();
-    renderHeader(); renderMonth(); renderHome(); renderReminders(); renderExtrato(); renderCharts(); renderSettings();
+    renderHeader(); renderMonth(); renderHome(); renderReminders(); renderBackup(); renderExtrato(); renderCharts(); renderSettings();
     paintIcons();
   }
 
@@ -388,7 +389,7 @@
   let forceTutorial = false, forceGate = false;
   function showScreens() {
     let screen = null;
-    if (forceGate) screen = 'installGate';
+    if (forceGate || (!S.onboarded && isIOS && !standalone && !S.gateSkipped)) screen = 'installGate';
     else if (!S.onboarded) screen = 'onboard';
     else if (!S.permsAsked) screen = 'permScreen';
     else if (!S.tutorialDone || forceTutorial) screen = 'tutorial';
@@ -405,7 +406,6 @@
   function micProblem() {
     if (!isIOS) return 'notios';
     if (iosVer && iosVer < 14.5) return 'oldios';
-    if (standalone) return 'standalone';
     if (!SR) return 'unsupported';
     return null;
   }
@@ -420,16 +420,17 @@
     standalone: 'Abra o JEF pelo Safari para usar a voz (veja o aviso no topo do app).',
     unsupported: 'Abra este link no Safari do iPhone para usar a voz.',
     timeout: 'O iPhone não respondeu. Toque em Tentar de novo.',
+    keyboard: 'Pronto ✓ Neste iPhone você fala pelo 🎤 do teclado, e o app adiciona sozinho.',
   };
   async function refreshPerms() {
     const prob = micProblem();
-    permState.mic = S.micOk && !prob ? 'granted' : prob || (S.micDenied ? 'denied' : 'prompt');
+    permState.mic = S.micOk && !prob ? (S.srBroken ? 'keyboard' : 'granted') : prob || (S.micDenied ? 'denied' : 'prompt');
     permState.notif = 'Notification' in window ? Notification.permission : 'unsupported';
     paintPerms();
   }
   function paintPerms() {
     const mic = permState.mic, nt = permState.notif;
-    const good = mic === 'granted', bad = !['granted', 'prompt', 'asking'].includes(mic);
+    const good = mic === 'granted' || mic === 'keyboard', bad = !['granted', 'keyboard', 'prompt', 'asking'].includes(mic);
     const ntTxt = nt === 'granted' ? 'Permitido ✓' : nt === 'denied' ? 'Bloqueado. Libere em Ajustes do iPhone › Notificações'
       : nt === 'unsupported' ? 'Opcional. No iPhone, os avisos vêm pelo Calendário (lembretes).' : 'Opcional. Avisos de lembretes e registros.';
     $('#micStatus').textContent = MIC_MSG[mic] || MIC_MSG.prompt; $('#micStatus').className = good ? 'ok' : bad ? 'bad' : '';
@@ -465,12 +466,14 @@
     const prob = micProblem();
     if (prob) { permState.mic = prob; paintPerms(); toast(MIC_MSG[prob]); return; }
     permState.mic = 'asking'; paintPerms();
-    const r = await testVoice();
-    S.micOk = r === 'ok'; S.micDenied = r === 'denied'; save();
+    let r = await testVoice();
+    // app em tela cheia: se o iPhone bloquear a voz do app, o ditado do teclado assume
+    if (standalone && (r === 'dictation' || r === 'timeout')) { r = 'keyboard'; S.srBroken = true; }
+    S.micOk = r === 'ok' || r === 'keyboard'; S.micDenied = r === 'denied'; save();
     permState.mic = r === 'ok' ? 'granted' : r;
     paintPerms();
     const card = $('#askMic').closest('.perm-card');
-    if (r === 'ok') { card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop'); toast('Microfone permitido ✓'); }
+    if (r === 'ok' || r === 'keyboard') { card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop'); toast('Microfone permitido ✓'); }
     else { card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); toast(r === 'denied' ? 'Por favor, permita o microfone' : 'Não deu certo. Veja a mensagem e tente de novo'); }
   }
   async function askNotif() {
@@ -493,11 +496,14 @@
   $('#permContinue').addEventListener('click', endPerms);
   $('#permSkip').addEventListener('click', endPerms);
   $('#gateContinue').addEventListener('click', () => { S.gateSkipped = true; forceGate = false; save(); render(); });
-  // ícone antigo (tela cheia): leva os dados para o Safari, onde voz e registro automático funcionam
+  // no Safari: instala o app de tela cheia (se já tem dados, salva o extrato para restaurar no app)
   $('#bannerHow').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(exportPayload()); } catch (e) { /* ignora */ }
-    alert('Seus dados foram copiados.\n\n1. Apague este ícone do JEF da Tela de Início\n2. Abra frjfelipe-droid.github.io/JEFFinancas no Safari\n3. Lá, em Ajustes, toque em “Colar dados” e cole\n4. No Safari: Compartilhar › Adicionar à Tela de Início\n\nO novo ícone abre pelo Safari: a voz e os registros automáticos funcionam.');
+    if (S.tx.length || S.reminders.length) {
+      alert('1. Agora vamos salvar seu Extrato do JEF: escolha “Salvar em Arquivos”.\n2. Depois, no Safari: Compartilhar › Adicionar à Tela de Início.\n3. Abra o JEF pelo ícone novo e toque em “Já usei antes? Restaurar meu extrato”.');
+      await saveExtrato();
+    } else { forceGate = true; render(); }
   });
+  $('#gateContinue').onclick = null;
   $('#obStart').addEventListener('click', () => {
     const name = $('#obName').value.trim();
     if (!name) { toast('Digite seu nome'); $('#obName').focus(); return; }
@@ -690,7 +696,7 @@
       rec.onerror = (e) => {
         failed = true; clearTimeout(watchdog);
         if (e.error === 'not-allowed') { S.micOk = false; S.micDenied = true; save(); micFail('denied'); }
-        else if (e.error === 'service-not-allowed') { micFail('dictation'); }
+        else if (e.error === 'service-not-allowed') { if (standalone) { S.srBroken = true; save(); micFail('nostart'); } else micFail('dictation'); }
         else if (e.error === 'audio-capture') { micFail('nostart'); }
         else if (e.error === 'no-speech') { orbState(null); vStatus('Não ouvi nada. Toque e fale de novo.'); }
         else if (e.error !== 'aborted') { orbState(null); vStatus('Não consegui ouvir. Toque e tente de novo.'); }
@@ -879,7 +885,6 @@
     const link = b.dataset.copylink === 'pay' ? BASE + '?valor=&loja=' : BASE + '?add=';
     try { await navigator.clipboard.writeText(link); toast('Link copiado. Cole no Atalhos'); } catch (err) { prompt('Copie este link:', link); }
   });
-  $('#btnTestAuto').addEventListener('click', () => { location.href = BASE + '?add=' + encodeURIComponent('Pix recebido: R$ 1,00 de TESTE DO JEF'); });
 
   /* ---------- downloads ---------- */
   const loaded = {};
@@ -978,6 +983,9 @@
     const novos = d.tx.filter((t) => !ids.has(t.id));
     S.tx = S.tx.concat(novos);
     d.cats.forEach((c) => { if (!S.cats.some((x) => x.name === c.name && x.type === c.type)) S.cats.push(c); });
+    const rids = new Set(S.reminders.map((r) => r.id));
+    (d.reminders || []).forEach((r) => { if (!rids.has(r.id)) S.reminders.push(r); });
+    S.seen = Array.from(new Set(S.seen.concat(d.seen || []))).slice(-300);
     S.learn = Object.assign({}, d.learn, S.learn);
     if (!S.name && d.name) S.name = d.name;
     S.onboarded = S.onboarded || d.onboarded || !!S.name;
@@ -985,16 +993,6 @@
     save(); render();
     return novos.length;
   }
-  $('#btnCopyData').addEventListener('click', async () => {
-    const txt = exportPayload();
-    try { await navigator.clipboard.writeText(txt); toast('Copiado. Abra o app e toque em Colar dados'); }
-    catch (e) { $('#pasteArea').value = txt; openSheet($('#pasteSheet')); $('#pasteArea').select(); toast('Selecione tudo e copie'); }
-  });
-  $('#btnPasteData').addEventListener('click', () => {
-    $('#pasteArea').value = ''; $('#pasteTitle').textContent = 'Colar dados';
-    $('#pasteHint').innerHTML = 'Toque e segure no campo abaixo, escolha <b>Colar</b> e toque em Importar.';
-    $('#pasteImport').textContent = 'Importar'; openSheet($('#pasteSheet'));
-  });
   $('#pasteImport').addEventListener('click', () => {
     const v = $('#pasteArea').value.trim(); if (!v) return;
     if (v.startsWith('{')) {
@@ -1002,13 +1000,79 @@
       catch (e) { toast('Não reconheci esses dados'); }
     } else { closeSheet(); setTimeout(() => processBank(v), 320); }
   });
-  $('#btnExport').addEventListener('click', () => shareOrDownload(new Blob([exportPayload()], { type: 'application/json' }), `jeffinancas-backup-${today()}.json`));
-  $('#fileImport').addEventListener('change', (e) => {
-    const f = e.target.files[0]; if (!f) return; e.target.value = '';
-    const fr = new FileReader();
-    fr.onload = () => { try { const n = mergeIn(fr.result); toast(`${n} registro${n === 1 ? '' : 's'} restaurado${n === 1 ? '' : 's'}`); } catch (err) { toast('Arquivo inválido'); } };
-    fr.readAsText(f);
-  });
+
+  /* ---------- Extrato do JEF: arquivo salvo no iPhone (Arquivos / iCloud Drive) ---------- */
+  const EXTRATO_NAME = 'Extrato do JEF.xlsx';
+  async function saveExtrato() {
+    try {
+      await loadScript('vendor/xlsx.mini.min.js');
+      const X = window.XLSX;
+      const list = S.tx.slice().sort((a, b) => a.date.localeCompare(b.date) || (a.created || 0) - (b.created || 0));
+      const inc = list.filter((t) => t.type === 'in').reduce((x, t) => x + t.amount, 0);
+      const out = list.filter((t) => t.type === 'out').reduce((x, t) => x + t.amount, 0);
+      const rows = [['Extrato do JEF Finanças'], [`${S.name || ''} · salvo em ${brDate(today())}`], [],
+        ['Entradas', '', '', '', '', inc], ['Saídas', '', '', '', '', -out], ['Saldo', '', '', '', '', inc - out], [],
+        ['Data', 'Descrição', 'Categoria', 'Onde', 'Tipo', 'Valor']];
+      const head = rows.length - 1;
+      list.forEach((t) => rows.push([parseDate(t.date), t.desc, t.category, t.where || '', t.type === 'in' ? 'Entrada' : 'Saída', t.type === 'in' ? t.amount : -t.amount]));
+      const ws = X.utils.aoa_to_sheet(rows, { cellDates: true });
+      const cur = '"R$" #,##0.00;[Red]-"R$" #,##0.00';
+      for (let i = 3; i < rows.length; i++) {
+        const c = ws[X.utils.encode_cell({ r: i, c: 5 })]; if (c && typeof c.v === 'number') c.z = cur;
+        const d = ws[X.utils.encode_cell({ r: i, c: 0 })]; if (d && i > head) d.z = 'dd/mm/yyyy';
+      }
+      ws['!cols'] = [{ wch: 12 }, { wch: 30 }, { wch: 16 }, { wch: 12 }, { wch: 10 }, { wch: 16 }];
+      // cópia completa (lembretes, categorias, aprendizado) numa aba escondida, para restaurar tudo
+      const json = JSON.stringify({ app: 'JEFFinancas', version: 7, savedAt: new Date().toISOString(), data: S });
+      const chunks = []; for (let i = 0; i < json.length; i += 30000) chunks.push([json.slice(i, i + 30000)]);
+      const wb = X.utils.book_new();
+      X.utils.book_append_sheet(wb, ws, 'Extrato');
+      X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(chunks), '_jef');
+      wb.Workbook = { Sheets: [{}, { Hidden: 1 }] };
+      const buf = X.write(wb, { bookType: 'xlsx', type: 'array' });
+      await shareOrDownload(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), EXTRATO_NAME);
+      S.lastBackup = Date.now(); S.txAtBackup = S.tx.length; save(); render();
+    } catch (e) { toast('Não foi possível salvar o extrato'); }
+  }
+  async function restoreFile(file) {
+    try {
+      let n;
+      if (/\.json$/i.test(file.name) || file.type === 'application/json') n = mergeIn(await file.text());
+      else {
+        await loadScript('vendor/xlsx.mini.min.js');
+        const X = window.XLSX;
+        const wb = X.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+        if (wb.Sheets._jef) n = mergeIn(X.utils.sheet_to_json(wb.Sheets._jef, { header: 1 }).map((r) => r[0] || '').join(''));
+        else {
+          // planilha sem a cópia escondida: lê as linhas do extrato
+          const rows = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+          const h = rows.findIndex((r) => String(r[0]).trim() === 'Data');
+          const tx = rows.slice(h + 1).filter((r) => r[0] && typeof r[5] === 'number').map((r) => {
+            const d = r[0] instanceof Date ? ymd(new Date(r[0].getTime() + 12 * 3600e3)) : String(r[0]).split('/').reverse().join('-');
+            return { id: 'x' + P.strip(d + r[1] + r[5]).replace(/\W/g, ''), type: r[5] >= 0 ? 'in' : 'out', amount: Math.abs(r[5]), desc: r[1] || '', category: r[2] || '', where: r[3] || '', date: d };
+          });
+          n = mergeIn(JSON.stringify({ data: { tx } }));
+        }
+      }
+      S.onboarded = true; S.lastBackup = Date.now(); S.txAtBackup = S.tx.length; save(); render();
+      toast(`Extrato restaurado ✓ ${n} registro${n === 1 ? '' : 's'}`);
+    } catch (e) { toast('Não consegui ler esse arquivo'); }
+  }
+  $('#btnSaveExtrato').addEventListener('click', saveExtrato);
+  $('#fileRestore').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) restoreFile(f); });
+  $('#obRestoreFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) restoreFile(f); });
+  function renderBackup() {
+    const el = $('#backupCard');
+    const novos = S.tx.length - (S.txAtBackup || 0);
+    const dias = S.lastBackup ? Math.floor((Date.now() - S.lastBackup) / 864e5) : null;
+    const show = S.tx.length > 0 && (novos >= 10 || (novos > 0 && (dias === null || dias >= 7)));
+    el.classList.toggle('on', show);
+    if (show) el.innerHTML = `<span class="bk-ic"><i data-ic="download"></i></span>
+      <span class="bk-txt"><b>Salve seu extrato no iPhone</b><small>${novos} registro${novos === 1 ? '' : 's'} novo${novos === 1 ? '' : 's'}${dias !== null ? ` · última cópia há ${dias} dia${dias === 1 ? '' : 's'}` : ' · ainda sem cópia'}</small></span>
+      <button class="btn dark" data-saveextrato>Salvar</button>`;
+    const info = $('#lastBackupInfo');
+    if (info) info.textContent = S.lastBackup ? `Última cópia: ${brDate(ymd(new Date(S.lastBackup)))}.` : 'Você ainda não salvou nenhuma cópia.';
+  }
 
   /* ---------- eventos ---------- */
   document.addEventListener('click', (e) => {
@@ -1030,6 +1094,7 @@
       }
       return;
     }
+    if (el.matches('[data-saveextrato]')) return saveExtrato();
     if (el.matches('[data-newrem]')) return openRem(null);
     if (el.matches('[data-rem]')) { const r = S.reminders.find((x) => x.id === el.dataset.rem); if (r) openRem(r); return; }
     if (el.matches('[data-pay]')) { const r = S.reminders.find((x) => x.id === el.dataset.pay); if (r) payReminder(r); return; }

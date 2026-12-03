@@ -37,16 +37,15 @@ Fale: **“dia 7 tenho que pagar o João, me avisa dia 5”** · “me lembra di
 Na primeira vez, toque em **Permitir microfone**. O iPhone mostra “Permitir”, e a voz passa a funcionar, com o microfone do iPhone, AirPods ou fone.
 Se aparecer erro: **Safari › aA › Ajustes do Site › Microfone › Permitir**. E o **Ditado** precisa estar ativo: **Ajustes › Geral › Teclado › Ativar Ditado**.
 
-## Registro automático (app Atalhos)
-O iPhone não deixa nenhum app ler notificações de outro app. O Atalhos manda os dados para o JEF sozinho:
-- **SMS do banco:** Automação › Mensagem contém “R$” › Executar Imediatamente › *Codificar URL* (Mensagem) › *Abrir URLs*:
-  `https://frjfelipe-droid.github.io/JEFFinancas/?add=` + Texto codificado
-- **E-mail do banco:** Automação › E-mail (remetente do banco) › mesmo esquema com o Assunto
-- **Apple Pay:** Automação › Transação › *Codificar URL* (Comerciante) › *Abrir URLs*:
-  `https://frjfelipe-droid.github.io/JEFFinancas/?valor=` Quantia `&loja=` Texto codificado
+## Seus dados no iPhone (sem conta)
+O JEF abre em tela cheia, como um app, e guarda tudo no próprio iPhone.
+Em **Ajustes › Salvar extrato no iPhone** ele cria o arquivo **Extrato do JEF.xlsx**. Escolha **Salvar em Arquivos** (de preferência no **iCloud Drive**).
+É uma planilha com todos os registros e, escondida dentro dela, uma cópia completa (lembretes, categorias…).
+Apagou o app, reinstalou ou trocou de iPhone? Na primeira tela toque em **Já usei antes? Restaurar meu extrato** e escolha o arquivo.
+O app avisa na tela inicial quando é hora de salvar uma cópia nova.
 
-O JEF abre por um instante, registra, mostra “Registrado ✓” e ignora repetições.
-O ícone da Tela de Início abre pelo **Safari** (é o mesmo armazenamento que o Atalhos usa). Abra o app pelo menos uma vez por semana e faça backup de vez em quando.
+## Registro do banco com 1 toque (app Atalhos)
+O iPhone não deixa nenhum app ler notificações de outro app. O Atalhos copia a mensagem do banco (SMS ou Apple Pay) e mostra um aviso. No JEF, toque em **Adicionar do banco** e pronto.
 
 ## Recursos
 - Tudo começa em R$ 0,00 e é calculado **por mês**
