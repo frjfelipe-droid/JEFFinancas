@@ -54,13 +54,13 @@
     <h1 class="perm-title">Permissões</h1>
     <p class="perm-sub">Para registrar falando e receber avisos, permita:</p>
     <div class="perm-card">
-      <div class="perm-ic"><i data-ic="mic"></i></div>
+      <div class="perm-ic"><i data-ic="mic"></i><svg class="perm-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
       <div class="perm-txt"><b>Microfone</b><small id="micStatus">Para você falar “entrou 200 no banco”.</small></div>
       <button class="btn dark sm" id="askMic">Permitir</button>
     </div>
     <div class="perm-card">
       <div class="perm-ic"><i data-ic="bell"></i></div>
-      <div class="perm-txt"><b>Notificações</b><small id="notifStatus">Avisos de registros adicionados do banco.</small></div>
+      <div class="perm-txt"><b>Notificações</b><small id="notifStatus">Avisos de lembretes e registros do banco.</small></div>
       <button class="btn dark sm" id="askNotif">Permitir</button>
     </div>
     <button class="btn dark wide" id="permContinue">Continuar</button>
@@ -246,7 +246,7 @@
       </article>
 
       <button class="btn danger wide" id="btnWipe">Apagar todos os dados</button>
-      <p class="version">JEF Finanças · v5.0</p>
+      <p class="version">JEF Finanças · v6.0</p>
     </section>
   </main>
 
@@ -271,6 +271,13 @@
   <button class="orb" id="orb" aria-label="Falar"><span class="ring"></span><span class="ring r2"></span><i data-ic="mic"></i></button>
   <p class="v-status" id="vStatus">Toque e fale</p>
   <p class="v-transcript" id="vTranscript"></p>
+  <div class="v-fallback" id="vFallback">
+    <p class="hint" id="vErrHint"></p>
+    <div class="btn-row">
+      <button class="btn outline" id="vRetry">Tentar de novo</button>
+      <button class="btn dark" id="vDictate"><i data-ic="keyboard"></i>Ditar pelo teclado</button>
+    </div>
+  </div>
   <div class="v-hints">
     <span><b>Entrou</b> 3 mil de salário no banco</span>
     <span><b>Saiu</b> 50 no mercado</span>

@@ -32,6 +32,7 @@
     bank: '<path d="M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18M12 3l9 5H3l9-5Z"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
+    keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
     spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/>',
   };
   const ic = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || ''}</svg>`;
@@ -78,6 +79,8 @@
     s.learn = s.learn && typeof s.learn === 'object' ? s.learn : {};
     s.seen = Array.isArray(s.seen) ? s.seen.slice(-300) : [];
     s.reminders = Array.isArray(s.reminders) ? s.reminders : [];
+    // v6: a permissão do microfone passa a ser confirmada pela própria pessoa
+    if (!s.permV) { s.micOk = false; s.micDenied = false; s.permsAsked = false; s.srBroken = false; s.srFails = 0; s.permV = 2; }
     return Object.assign(defaults(), s);
   }
   function loadLocal() { try { return normalize(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return null; } }
@@ -396,44 +399,59 @@
 
   /* ---------- permissões: microfone e notificações ---------- */
   const permState = { mic: 'unknown', notif: 'unknown' };
+  // O microfone só aparece como "Permitido" depois que a pessoa toca em Permitir e o app consegue usar de verdade.
   async function refreshPerms() {
+    permState.mic = S.micOk ? 'granted' : S.micDenied ? 'denied' : 'prompt';
     try {
       if (navigator.permissions && navigator.permissions.query) {
         const r = await navigator.permissions.query({ name: 'microphone' });
-        permState.mic = r.state; r.onchange = () => { permState.mic = r.state; paintPerms(); };
+        if (r.state === 'denied') { permState.mic = 'denied'; S.micOk = false; }
       }
     } catch (e) { /* Safari antigo */ }
-    if (S.micOk && permState.mic === 'unknown') permState.mic = 'granted';
     permState.notif = 'Notification' in window ? Notification.permission : 'unsupported';
     paintPerms();
   }
   function paintPerms() {
     const mic = permState.mic, nt = permState.notif;
-    const micTxt = mic === 'granted' ? 'Permitido ✓' : mic === 'denied' ? 'Bloqueado. Libere em Ajustes do iPhone › Safari › Microfone' : 'Para você falar “entrou 200 no banco”.';
+    const micTxt = mic === 'granted' ? 'Permitido ✓ O app já reconhece sua voz.' : mic === 'denied' ? 'Por favor, permita o microfone. Vá em Ajustes do iPhone › Safari › Microfone e escolha “Permitir”.' : mic === 'asking' ? 'Toque em “Permitir” na mensagem do iPhone…' : 'Para você falar “entrou 200 no banco”.';
     const ntTxt = nt === 'granted' ? 'Permitido ✓' : nt === 'denied' ? 'Bloqueado. Libere em Ajustes do iPhone › Notificações'
-      : nt === 'unsupported' ? (isIOS && !standalone ? 'Instale o app na Tela de Início para ativar' : 'Não disponível neste aparelho') : 'Avisos de registros adicionados do banco.';
+      : nt === 'unsupported' ? (isIOS && !standalone ? 'Instale o app na Tela de Início para ativar' : 'Não disponível neste aparelho') : 'Avisos de lembretes e registros do banco.';
     [['#micStatus', micTxt, mic], ['#notifStatus', ntTxt, nt]].forEach(([sel, txt, st]) => { const el = $(sel); el.textContent = txt; el.className = st === 'granted' ? 'ok' : st === 'denied' ? 'bad' : ''; });
-    $('#micStatus2').textContent = mic === 'granted' ? 'Permitido' : mic === 'denied' ? 'Bloqueado' : 'Não pedido';
-    $('#notifStatus2').textContent = nt === 'granted' ? 'Permitido' : nt === 'denied' ? 'Bloqueado' : nt === 'unsupported' ? 'Só no app instalado' : 'Não pedido';
-    $('#micStatus2').classList.toggle('ok', mic === 'granted'); $('#notifStatus2').classList.toggle('ok', nt === 'granted');
-    ['#askMic', '#askMic2'].forEach((sel) => { const b = $(sel); b.textContent = mic === 'granted' ? 'Pronto' : 'Permitir'; b.classList.toggle('done', mic === 'granted'); });
+    const card = $('#askMic').closest('.perm-card');
+    card.classList.toggle('ok', mic === 'granted'); card.classList.toggle('bad', mic === 'denied'); card.classList.toggle('asking', mic === 'asking');
+    $('#micStatus2').textContent = mic === 'granted' ? 'Permitido' : mic === 'denied' ? 'Bloqueado' : 'Não permitido';
+    $('#notifStatus2').textContent = nt === 'granted' ? 'Permitido' : nt === 'denied' ? 'Bloqueado' : nt === 'unsupported' ? 'Só no app instalado' : 'Não permitido';
+    $('#micStatus2').classList.toggle('ok', mic === 'granted'); $('#micStatus2').classList.toggle('bad', mic === 'denied');
+    $('#notifStatus2').classList.toggle('ok', nt === 'granted');
+    ['#askMic', '#askMic2'].forEach((sel) => { const b = $(sel); b.textContent = mic === 'granted' ? 'Pronto' : mic === 'denied' ? 'Tentar de novo' : mic === 'asking' ? '…' : 'Permitir'; b.classList.toggle('done', mic === 'granted'); b.disabled = mic === 'asking'; });
     ['#askNotif', '#askNotif2'].forEach((sel) => { const b = $(sel); b.textContent = nt === 'granted' ? 'Pronto' : 'Permitir'; b.classList.toggle('done', nt === 'granted'); b.disabled = nt === 'unsupported'; });
   }
-  async function askMic() {
+  // pede o microfone de verdade (o iPhone mostra "Permitir")
+  async function ensureMic() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'unsupported';
     try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('sem suporte');
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach((t) => t.stop());
-      permState.mic = 'granted'; S.micOk = true; save();
-      // no iPhone, o reconhecimento de fala pede uma segunda permissão: já pede agora
-      if (SR) { try { const r = new SR(); r.lang = 'pt-BR'; r.onerror = () => {}; r.start(); setTimeout(() => { try { r.abort(); } catch (e) { /* ignora */ } }, 700); } catch (e) { /* ignora */ } }
-    } catch (e) { permState.mic = e && e.name === 'NotAllowedError' ? 'denied' : permState.mic; if (permState.mic !== 'denied') toast('Não foi possível pedir o microfone aqui'); }
+      S.micOk = true; S.micDenied = false; save(); return 'ok';
+    } catch (e) {
+      if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError' || e.name === 'PermissionDeniedError')) { S.micOk = false; S.micDenied = true; save(); return 'denied'; }
+      return 'error';
+    }
+  }
+  async function askMic() {
+    if (permState.mic === 'granted') return;
+    permState.mic = 'asking'; paintPerms();
+    const r = await ensureMic();
+    permState.mic = r === 'ok' ? 'granted' : r === 'denied' ? 'denied' : 'prompt';
     paintPerms();
+    const card = $('#askMic').closest('.perm-card');
+    if (r === 'ok') { card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop'); toast('Microfone permitido ✓'); }
+    else { card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); toast(r === 'denied' ? 'Por favor, permita o microfone' : 'Não foi possível acessar o microfone'); }
   }
   async function askNotif() {
     if (!('Notification' in window)) { toast(isIOS && !standalone ? 'Instale o app na Tela de Início para ativar notificações' : 'Notificações indisponíveis aqui'); return; }
     try { permState.notif = await Notification.requestPermission(); } catch (e) { /* ignora */ }
-    if (permState.notif === 'granted') notify('Notificações ativadas', 'Você vai ver aqui os registros adicionados do banco.');
+    if (permState.notif === 'granted') notify('Notificações ativadas', 'Você vai ver aqui seus lembretes e registros do banco.');
     paintPerms();
   }
   async function notify(title, body) {
@@ -577,41 +595,99 @@
 
   /* ---------- voz ---------- */
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let rec = null, listening = false;
-  const vStatus = (m) => { $('#vStatus').textContent = m; };
-  function openVoice(autoStart) {
-    $('#vTranscript').textContent = ''; $('#added').innerHTML = '';
-    openSheet($('#voiceSheet'));
-    if (autoStart) startListening(); else vStatus(SR ? 'Toque e fale' : 'Use o 🎤 do teclado no campo abaixo');
+  let rec = null, listening = false, dictating = false, dictTimer = null;
+  const vStatus = (m) => { $('#vStatus').textContent = m; $('#vStatus').classList.remove('err'); };
+  const orb = () => $('#orb');
+  function orbState(st) {
+    const o = orb(); o.classList.remove('arming', 'on', 'fail', 'ok');
+    if (st) { void o.offsetWidth; o.classList.add(st); }
   }
-  function startListening() {
-    if (!SR) { vStatus('Voz indisponível aqui. Use o 🎤 do teclado abaixo.'); $('#vInput').focus(); return; }
+  function hideFallback() { $('#vFallback').classList.remove('on'); }
+  function micFail(kind) {
+    listening = false; orbState('fail');
+    const st = $('#vStatus');
+    if (kind === 'denied') {
+      st.textContent = 'Por favor, permita o microfone.'; st.classList.add('err');
+      $('#vErrHint').innerHTML = 'No iPhone: <b>Ajustes › Safari › Microfone › Permitir</b>. Ou use o microfone do teclado agora:';
+    } else {
+      st.textContent = 'O reconhecimento de voz não respondeu.'; st.classList.add('err');
+      $('#vErrHint').innerHTML = 'Use o <b>microfone do teclado</b> do iPhone: toque em “Ditar pelo teclado” e depois no 🎤 do teclado.';
+    }
+    $('#vFallback').classList.add('on');
+  }
+  function openVoice(autoStart) {
+    $('#vTranscript').textContent = ''; $('#added').innerHTML = ''; hideFallback(); orbState(null); stopDictation();
+    openSheet($('#voiceSheet'));
+    if (S.srBroken && SR) { vStatus('Neste aparelho, use o microfone do teclado.'); $('#vErrHint').innerHTML = 'Toque em “Ditar pelo teclado” e depois no 🎤 do teclado. Ou toque no círculo para tentar a voz do app.'; $('#vFallback').classList.add('on'); return; }
+    if (autoStart) startListening(); else vStatus(SR ? 'Toque e fale' : 'Use o microfone do teclado');
+  }
+  async function startListening() {
+    hideFallback(); stopDictation();
     if (listening) { stopListening(); return; }
+    if (!SR) { micFail('unsupported'); return; }
+    orbState('arming'); vStatus('Ativando o microfone…');
+    // primeira vez: pede a permissão do microfone de verdade
+    if (!S.micOk) {
+      const r = await ensureMic();
+      if (r === 'denied') { micFail('denied'); return; }
+    }
+    let finalText = '', lastText = '', failed = false, started = false;
     try {
       rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-      let finalText = '', lastText = '', failed = false;
       $('#vTranscript').textContent = '';
-      rec.onstart = () => { listening = true; $('#orb').classList.add('on'); vStatus('Ouvindo…'); };
+      const watchdog = setTimeout(() => {
+        if (started) return;
+        failed = true; try { rec.abort(); } catch (e) { /* ignora */ }
+        S.srFails = (S.srFails || 0) + 1; if (S.srFails >= 2) S.srBroken = true; save();
+        micFail('nostart');
+      }, 3000);
+      const onStarted = () => {
+        if (started) return; started = true; clearTimeout(watchdog);
+        listening = true; S.srFails = 0; S.srBroken = false; S.micOk = true; save();
+        orbState('ok'); setTimeout(() => { if (listening) orbState('on'); }, 450);
+        vStatus('Ouvindo… pode falar');
+      };
+      rec.onstart = onStarted; rec.onaudiostart = onStarted;
       rec.onresult = (e) => {
+        onStarted();
         let interim = '';
         for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) finalText += r[0].transcript + ' '; else interim += r[0].transcript; }
         lastText = (finalText + interim).trim(); $('#vTranscript').textContent = lastText;
       };
       rec.onerror = (e) => {
-        failed = true;
-        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') vStatus('Permita o microfone em Ajustes › Safari, ou use o 🎤 do teclado.');
-        else if (e.error === 'no-speech') vStatus('Não ouvi nada. Toque e tente de novo.');
-        else vStatus('Não consegui ouvir. Tente de novo ou digite.');
+        failed = true; clearTimeout(watchdog);
+        if (e.error === 'not-allowed') { S.micOk = false; S.micDenied = true; save(); micFail('denied'); }
+        else if (e.error === 'service-not-allowed' || e.error === 'audio-capture') { S.srBroken = true; save(); micFail('nostart'); }
+        else if (e.error === 'no-speech') { orbState(null); vStatus('Não ouvi nada. Toque e fale de novo.'); }
+        else if (e.error !== 'aborted') { orbState(null); vStatus('Não consegui ouvir. Toque e tente de novo.'); }
       };
       rec.onend = () => {
-        listening = false; $('#orb').classList.remove('on');
+        listening = false;
+        if (!failed) orbState(null);
         const txt = (finalText.trim() || lastText).trim();
-        if (txt) handleSpoken(txt); else if (!failed) vStatus('Toque e fale');
+        if (txt) handleSpoken(txt); else if (!failed && started) vStatus('Toque e fale');
       };
       rec.start();
-    } catch (err) { listening = false; vStatus('Não foi possível usar o microfone. Use o 🎤 do teclado.'); }
+    } catch (err) { failed = true; micFail('nostart'); }
   }
   function stopListening() { if (rec && listening) { try { rec.stop(); } catch (e) { /* ignora */ } } }
+  // ditado pelo teclado do iPhone: adiciona sozinho quando você para de falar
+  function startDictation() {
+    dictating = true; hideFallback(); orbState(null);
+    const inp = $('#vInput'); inp.placeholder = 'Toque no 🎤 do teclado e fale'; inp.focus();
+    vStatus('Toque no 🎤 do teclado e fale. Eu adiciono sozinho.');
+  }
+  function stopDictation() { dictating = false; clearTimeout(dictTimer); const inp = $('#vInput'); if (inp) inp.placeholder = 'Ou digite aqui'; }
+  $('#vInput').addEventListener('input', () => {
+    if (!dictating) return;
+    clearTimeout(dictTimer);
+    const v = $('#vInput').value.trim();
+    if (/\d/.test(v) || /\b(cem|mil|cinquenta|vinte|trinta|quarenta|sessenta|setenta|oitenta|noventa|duzentos|trezentos|quinhentos)\b/i.test(v)) {
+      dictTimer = setTimeout(() => { const t = $('#vInput').value.trim(); if (!t) return; $('#vTranscript').textContent = t; $('#vInput').value = ''; handleSpoken(t); }, 1800);
+    }
+  });
+  $('#vRetry').addEventListener('click', () => { S.srBroken = false; S.srFails = 0; save(); startListening(); });
+  $('#vDictate').addEventListener('click', startDictation);
 
   function interpret(text) {
     return P.parseMany(text, { accounts: [], customCategories: S.cats }).map((r) => {
@@ -876,7 +952,7 @@
     if (el.matches('[data-edit]')) { const t = S.tx.find((x) => x.id === el.closest('.added-item').dataset.id); if (t) openEdit(t); }
   });
   $('#overlay').addEventListener('click', closeSheet);
-  $('#orb').addEventListener('click', startListening);
+  $('#orb').addEventListener('click', () => { if (S.srBroken) { S.srBroken = false; save(); } startListening(); });
   $('#vForm').addEventListener('submit', (e) => {
     e.preventDefault(); const v = $('#vInput').value.trim(); if (!v) return;
     $('#vTranscript').textContent = v; $('#vInput').value = ''; handleSpoken(v);

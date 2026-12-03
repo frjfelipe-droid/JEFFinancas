@@ -359,3 +359,30 @@ textarea { width: 100%; border-radius: 14px; border: 1px solid var(--line); back
 .rem-pay:active { background: var(--ink); color: #fff; }
 .card-head .link.add { color: var(--ink); font-weight: 500; display: flex; align-items: center; gap: 2px; }
 .card-head .link.add i[data-ic] { width: 15px; height: 15px; }
+
+/* microfone: animações de sucesso e erro */
+.orb.arming .ring { animation: none; opacity: 1; background: transparent; border: 3px solid rgba(255,255,255,.0); }
+.orb.arming::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 3px solid transparent; border-top-color: var(--ink); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.orb.ok { background: var(--ink); animation: okpop .45s ease; }
+.orb.ok::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; border: 3px solid var(--ink); animation: okring .6s ease-out forwards; }
+@keyframes okpop { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes okring { from { opacity: .8; transform: scale(.9); } to { opacity: 0; transform: scale(1.35); } }
+.orb.fail { background: var(--red); animation: shake .45s ease; }
+@keyframes shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-9px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(4px); } }
+.v-status.err { color: var(--red); font-weight: 500; font-size: 15px; }
+.v-fallback { display: none; background: #FFF5F6; border: 1px solid #F6D4DA; border-radius: 16px; padding: 12px; margin-bottom: 12px; }
+.v-fallback.on { display: block; animation: pop .3s ease; }
+.v-fallback .hint { margin: 0 0 10px; color: var(--ink-2); }
+.v-fallback .btn { height: 42px; font-size: 14px; }
+.perm-ic { position: relative; transition: background .25s, color .25s; }
+.perm-check { position: absolute; inset: 9px; width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; stroke-dashoffset: 24; opacity: 0; }
+.perm-card.ok .perm-ic { background: var(--ink); }
+.perm-card.ok .perm-ic i[data-ic] { opacity: 0; }
+.perm-card.ok .perm-check { opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset .5s ease .1s; }
+.perm-card.pop { animation: okpop .45s ease; }
+.perm-card.bad { border: 1px solid #F6D4DA; background: #FFF8F9; }
+.perm-card.shake { animation: shake .45s ease; }
+.perm-card.asking .perm-ic { animation: breathe 1s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(1.08); } }
+.perm-row b.bad { color: var(--red); }
