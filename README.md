@@ -4,31 +4,35 @@ Controle financeiro pessoal **por voz**, feito para o iPhone. Fale e ele vai adi
 
 > “Gastei 50 reais no mercado” · “Recebi 3 mil de salário” · “Transferi 200 para a poupança”
 
-## Instalar no iPhone
+## Instalar no iPhone (faça isso ANTES de usar)
 1. Abra **https://frjfelipe-droid.github.io/JEFFinancas/** no **Safari**
 2. Toque em **Compartilhar** → **Adicionar à Tela de Início**
-3. Pronto: abre em tela cheia, como um app, e funciona offline.
+3. Abra pelo **ícone novo** e use sempre por ele
 
-## Como funciona
-- Na primeira vez, o app pede **seu nome** e **quanto você ganha por mês**.
-- **Total de entradas** = renda mensal + entradas extras do mês.
-- **Resumo do mês**: saídas, sobra e quanto da renda já foi gasto.
-- Tudo é calculado **por mês**: virou o mês, começa do zero (o histórico continua no extrato).
+> No iPhone, o que é salvo no Safari **não passa** para o app da Tela de Início (são espaços separados).
+> Se já usou no Safari: lá vá em Ajustes → **Copiar dados**; no app, Ajustes → **Colar dados**.
 
-## Falando
-| Você fala | Vira |
-|---|---|
-| entrou 300 de freela | Entrada (+) · Freelance |
-| saiu 50 no mercado | Saída (−) · Mercado |
-| saiu 120 de luz ontem | Saída · Contas · data de ontem |
-| paguei 1.500 de aluguel dia 5 | Saída · Moradia · dia 5 |
-| saiu 30 no uber e 45 no ifood | **duas** saídas de uma vez |
+## Como falar
+| Padrão | Exemplo | Vira |
+|---|---|---|
+| **Entrou** [valor] **de** [o quê] **no** [onde] | entrou 3 mil de salário no banco | Entrada · Salário · Banco |
+| **Saiu** [valor] **no / de** [o quê] | saiu 50 no mercado | Saída · Mercado |
+| | saiu 120 de luz no cartão ontem | Saída · Contas · Cartão · ontem |
+| **Emprestei** [valor] **para** [pessoa] | emprestei 200 para o João | Saída · Empréstimos |
+| [pessoa] **me devolveu** [valor] | o João me devolveu 200 | Entrada · Empréstimos |
+| [pessoa] **me emprestou** [valor] | o Pedro me emprestou 500 | Entrada · Empréstimos |
+| **categoria** [nome] | saiu 80 categoria lazer | Saída · Lazer |
 
-A renda mensal já conta automaticamente, então fale só as entradas extras.
-Se o microfone do app não funcionar, use o 🎤 do teclado do iPhone no campo de texto.
+Várias de uma vez: “saiu 30 no Uber e 45 no iFood”. Datas: “ontem”, “anteontem”, “dia 5”.
+Corrigiu a categoria de um registro? O app **aprende** e usa a mesma categoria da próxima vez.
 
-## Extrato
-Busca, filtros e botão **Baixar**: gera o extrato do mês (ou completo) em **PDF** ou **Excel (.xlsx)**.
+## Recursos
+- Tudo começa em R$ 0,00 e é calculado **por mês**
+- Tutorial na primeira vez (e no botão **?** do topo)
+- **Gráficos**: gastos e entradas por categoria, últimos 6 meses, toque para ver e editar cada registro
+- Categorias próprias (ex.: Igreja, Academia), reconhecidas pela voz
+- Extrato com busca e download em **PDF** ou **Excel**
+- Dados salvos no aparelho, sem conta (com cópia de segurança interna)
 
 ## Privacidade
 Os dados ficam **só no seu iPhone** (armazenamento local do navegador). Nada é enviado para servidor.

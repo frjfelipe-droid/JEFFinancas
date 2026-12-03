@@ -25,19 +25,23 @@
     'movi', 'mover', 'guardei', 'guardar', 'apliquei', 'aplicar', 'investi', 'investir', 'pix', 'mandei', 'enviei',
     'depositei', 'transf']);
   const EXPENSE = new Set(['gastei', 'gasto', 'gastar', 'gastamos', 'paguei', 'pagar', 'pago', 'pagamos', 'comprei', 'comprar',
-    'compramos', 'compra', 'saiu', 'saida', 'despesa', 'debitou', 'debito', 'perdi', 'torrei']);
+    'compramos', 'compra', 'saiu', 'emprestei', 'empresto', 'emprestar', 'emprestamos', 'saida', 'despesa', 'debitou', 'debito', 'perdi', 'torrei']);
 
   const FILLER = new Set(['eu', 'a', 'o', 'as', 'os', 'um', 'uma', 'uns', 'umas', 'de', 'do', 'da', 'dos', 'das', 'no', 'na',
     'nos', 'nas', 'em', 'com', 'pra', 'para', 'pro', 'pros', 'pras', 'pelo', 'pela', 'por', 'e', 'mais', 'hoje', 'ontem',
     'anteontem', 'agora', 'que', 'tambem', 'ai', 'la', 'so', 'reais', 'real', 'r$', 'centavos', 'centavo', 'valor',
     'fiz', 'foi', 'foram', 'teve', 'tive', 'me', 'meu', 'minha', 'depois', 'acabei', 'acabou', 'conta',
     'pagou', 'pagaram', 'mandou', 'mandaram', 'transferiu', 'transferiram', 'enviou', 'enviaram', 'deu', 'deram',
-    'devolveu', 'devolveram', 'depositou']);
+    'devolveu', 'devolveram', 'depositou', 'emprestou', 'emprestaram', 'emprestado', 'emprestada', 'peguei', 'via', 'categoria']);
   const LEAD_EXTRA = new Set([...TRANSFER, ...EXPENSE, ...INCOME_STRONG]);
   const TO_PREP = new Set(['para', 'pra', 'pro', 'na', 'no', 'em', 'pela', 'pelo', 'nas', 'nos']);
   const FROM_PREP = new Set(['de', 'do', 'da', 'desde', 'dos', 'das']);
   const ARTICLE = new Set(['o', 'a', 'os', 'as', 'meu', 'minha']);
 
+  const PLACES = { banco: 'Banco', carteira: 'Carteira', nubank: 'Nubank', itau: 'Itaú', bradesco: 'Bradesco', santander: 'Santander',
+    caixa: 'Caixa', inter: 'Inter', c6: 'C6', picpay: 'PicPay', poupanca: 'Poupança', dinheiro: 'Dinheiro', pix: 'Pix',
+    cartao: 'Cartão', debito: 'Débito', credito: 'Crédito', especie: 'Dinheiro', bb: 'Banco do Brasil', sicoob: 'Sicoob', neon: 'Neon', will: 'Will' };
+  const PLACE_PREP = new Set(['no', 'na', 'pelo', 'pela', 'do', 'da', 'via', 'em', 'pro', 'pra', 'para', 'de', 'com', 'nos']);
   const CATEGORIES_OUT = [
     ['Compras', ['mercado livre', 'shopee', 'shein', 'amazon', 'magalu', 'aliexpress', 'roupa', 'roupas', 'sapato', 'tenis', 'loja', 'shopping', 'presente', 'eletronico', 'celular novo']],
     ['Mercado', ['mercado', 'supermercado', 'feira', 'hortifruti', 'atacadao', 'assai', 'carrefour', 'padaria', 'acougue', 'sacolao']],
@@ -51,22 +55,25 @@
     ['Viagem', ['viagem', 'hotel', 'airbnb', 'passagem', 'passagens', 'aviao', 'pousada']],
     ['Educação', ['curso', 'faculdade', 'escola', 'livro', 'livros', 'mensalidade', 'material escolar', 'aula']],
     ['Pets', ['pet', 'petshop', 'racao', 'veterinario', 'cachorro', 'gato', 'banho e tosa']],
-    ['Cartão', ['fatura', 'cartao', 'cartao de credito']],
+    ['Empréstimos', ['emprestei', 'empresto', 'emprestar', 'emprestimo', 'emprestimos', 'parcela do emprestimo']],
+    ['Cartão', ['fatura', 'cartao de credito', 'fatura do cartao']],
     ['Impostos', ['imposto', 'impostos', 'das', 'taxa', 'multa', 'darf']],
   ];
   const CATEGORIES_IN = [
     ['Salário', ['salario', 'pagamento do trabalho', 'holerite', 'adiantamento', 'vale', 'decimo terceiro', 'ferias']],
     ['Freelance', ['freela', 'freelance', 'projeto', 'cliente', 'servico', 'job', 'bico']],
     ['Vendas', ['vendi', 'venda', 'vendemos', 'vendas']],
-    ['Reembolso', ['reembolso', 'devolucao', 'estorno', 'me devolveu', 'me devolveram']],
+    ['Reembolso', ['reembolso', 'devolucao', 'estorno']],
     ['Rendimentos', ['rendeu', 'rendimento', 'rendimentos', 'juros', 'dividendos', 'cdb', 'tesouro']],
+    ['Empréstimos', ['me emprestou', 'me emprestaram', 'emprestado', 'emprestada', 'emprestimo', 'emprestimos', 'me devolveu', 'me devolveram']],
     ['Presente', ['presente', 'me deu', 'me deram', 'mesada']],
   ];
+  [CATEGORIES_OUT, CATEGORIES_IN].forEach((list) => list.forEach((c) => { const n = strip(c[0]); if (!c[1].includes(n)) c[1].push(n); }));
 
   const CATEGORY_ICONS = {
     'Mercado': '🛒', 'Alimentação': '🍔', 'Transporte': '🚗', 'Contas': '💡', 'Moradia': '🏠', 'Saúde': '💊',
     'Assinaturas': '📺', 'Lazer': '🎉', 'Viagem': '✈️', 'Compras': '🛍️', 'Educação': '📚', 'Pets': '🐾',
-    'Cartão': '💳', 'Impostos': '🧾', 'Outros': '📦', 'Salário': '💼', 'Freelance': '💻', 'Vendas': '🏷️',
+    'Cartão': '💳', 'Empréstimos': '🤝', 'Impostos': '🧾', 'Outros': '📦', 'Salário': '💼', 'Freelance': '💻', 'Vendas': '🏷️',
     'Reembolso': '↩️', 'Rendimentos': '📈', 'Presente': '🎁', 'Outras entradas': '💰', 'Transferência': '🔁',
   };
   const OUT_LIST = CATEGORIES_OUT.map((c) => c[0]).concat('Outros');
@@ -157,12 +164,15 @@
   function detectType(keys) {
     const set = new Set(keys);
     for (let i = 0; i < keys.length - 1; i++) {
-      if (keys[i] === 'me' && /^(pagou|pagaram|deu|deram|mandou|mandaram|transferiu|transferiram|enviou|enviaram|devolveu|devolveram|depositou)$/.test(keys[i + 1])) return { type: 'in', explicit: true };
+      if (keys[i] === 'me' && /^(pagou|pagaram|deu|deram|mandou|mandaram|transferiu|transferiram|enviou|enviaram|devolveu|devolveram|depositou|emprestou|emprestaram)$/.test(keys[i + 1])) return { type: 'in', explicit: true };
+      if (/^(peguei|pegamos|pegar|consegui)$/.test(keys[i]) && keys.slice(i + 1).some((k) => /^(emprestado|emprestada|emprestimo)$/.test(k))) return { type: 'in', explicit: true };
       if (keys[i] === 'pix' && keys[i + 1] === 'recebido') return { type: 'in', explicit: true };
     }
     if ([...set].some((k) => INCOME_STRONG.has(k))) return { type: 'in', explicit: true };
-    if ([...set].some((k) => TRANSFER.has(k))) return { type: 'transfer', explicit: true };
+    const weak = new Set(['pix', 'mandei', 'enviei']);
+    if ([...set].some((k) => TRANSFER.has(k) && !weak.has(k))) return { type: 'transfer', explicit: true };
     if ([...set].some((k) => EXPENSE.has(k))) return { type: 'out', explicit: true };
+    if ([...set].some((k) => weak.has(k))) return { type: 'transfer', explicit: true };
     if ([...set].some((k) => INCOME_WEAK.has(k))) return { type: 'in', explicit: true };
     return { type: 'out', explicit: false };
   }
@@ -249,6 +259,46 @@
     let { type, explicit } = detectType(keys);
     if (!explicit && forced.type) type = forced.type;
 
+    // ---------- onde (no banco, na carteira, no pix...) ----------
+    let where = '';
+    for (let i = 0; i < keys.length; i++) {
+      const pk = keys[i];
+      if (used[i] || !PLACES[pk]) continue;
+      if (pk === 'caixa' && keys[i + 1] === 'de') continue;
+      let s = i;
+      if (ARTICLE.has(keys[s - 1]) && keys[s - 1] !== 'meu' && keys[s - 1] !== 'minha') s--;
+      if (keys[s - 1] === 'meu' || keys[s - 1] === 'minha') s--;
+      if (!PLACE_PREP.has(keys[s - 1])) continue;
+      s--;
+      where = PLACES[pk];
+      for (let k = s; k <= i; k++) used[k] = true;
+      break;
+    }
+
+    // ---------- categoria falada ("categoria lazer") ----------
+    let spokenCat = null;
+    const allCats = (opts.customCategories || []).concat(OUT_LIST.map((n) => ({ name: n, type: 'out' })), IN_LIST.map((n) => ({ name: n, type: 'in' })));
+    const ci = keys.indexOf('categoria');
+    if (ci >= 0) {
+      let j = ci + 1; if (/^(de|da|do)$/.test(keys[j])) j++;
+      for (const c of allCats) {
+        const parts = strip(c.name).split(/\s+/);
+        if (parts.every((p, k) => keys[j + k] === p || keys[j + k] === p.replace(/s$/, ''))) {
+          spokenCat = c; used[ci] = true; for (let k = ci + 1; k < j + parts.length; k++) used[k] = true; break;
+        }
+      }
+    }
+    // categorias criadas pelo usuário, faladas em qualquer lugar
+    if (!spokenCat) {
+      for (const c of opts.customCategories || []) {
+        const parts = strip(c.name).split(/\s+/);
+        for (let i = 0; i + parts.length <= keys.length; i++) {
+          if (parts.every((p, k) => keys[i + k] === p)) { spokenCat = c; break; }
+        }
+        if (spokenCat) break;
+      }
+    }
+
     // ---------- contas ----------
     const mentions = [];
     accounts.forEach((acc) => {
@@ -318,9 +368,37 @@
     // ---------- categoria ----------
     const joined = ' ' + keys.join(' ') + ' ';
     let category;
-    if (type === 'transfer') category = 'Transferência';
+    const isLoan = / (emprestei|empresto|emprestar|emprestamos|emprestimo|emprestimos|emprestado|emprestada) | me (emprestou|emprestaram|devolveu|devolveram) /.test(joined);
+    if (spokenCat) { category = spokenCat.name; if (spokenCat.type && spokenCat.type !== type && !explicit) type = spokenCat.type; }
+    else if (isLoan) category = 'Empréstimos';
+    else if (type === 'transfer') category = 'Transferência';
     else if (type === 'in') category = matchCategory(joined, CATEGORIES_IN) || 'Outras entradas';
     else category = matchCategory(joined, CATEGORIES_OUT) || 'Outros';
+
+    // ---------- empréstimo: com quem ----------
+    const lendVerb = / (emprestei|empresto|emprestar|emprestamos|emprestado|emprestada) | me (emprestou|emprestaram|devolveu|devolveram) /.test(joined);
+    if (isLoan && lendVerb && !spokenCat) {
+      let name = '';
+      const meIdx = keys.findIndex((k, i) => k === 'me' && /^(emprestou|emprestaram|devolveu|devolveram)$/.test(keys[i + 1]));
+      if (meIdx > 0) {
+        const ws = tokens.slice(0, meIdx).filter((t, i) => !used[i] && !FILLER.has(t.key) && !LEAD_EXTRA.has(t.key) && !isNum(t.key));
+        name = ws.map((t) => cap(t.raw)).join(' ');
+      }
+      if (!name) {
+        for (let i = 0; i < keys.length; i++) {
+          if (used[i] || !/^(para|pra|pro|pro|do|da|de|com)$/.test(keys[i])) continue;
+          if (/^(do|da|de|com)$/.test(keys[i]) && type !== 'in') continue;
+          let s = i + 1; if (ARTICLE.has(keys[s])) s++;
+          const ws = [];
+          while (s < keys.length && ws.length < 3 && !used[s] && !FILLER.has(keys[s]) && !isNum(keys[s]) && !/^(emprestimo|emprestado|emprestada)$/.test(keys[s])) { ws.push(cap(tokens[s].raw)); s++; }
+          if (ws.length) { name = ws.join(' '); break; }
+        }
+      }
+      if (type === 'out') desc = name ? 'Empréstimo para ' + name : 'Empréstimo';
+      else if (meIdx >= 0 && /^devolve/.test(keys[meIdx + 1])) desc = name ? name + ' devolveu' : 'Devolução de empréstimo';
+      else desc = name ? 'Empréstimo de ' + name : 'Empréstimo';
+    }
+    if (type === 'transfer' && !toName && !to && where && !desc) desc = 'Para ' + where;
 
     if (!desc) {
       if (type === 'transfer') {
@@ -337,7 +415,7 @@
       ok: amount > 0,
       text: String(text).trim(),
       type, typeExplicit: explicit,
-      amount, desc: cap(desc), category,
+      amount, desc: cap(desc), category, where,
       account, to, toName, date,
     };
   }

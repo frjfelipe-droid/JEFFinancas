@@ -20,18 +20,88 @@
 </head>
 <body>
 
+<!-- INSTALAR PRIMEIRO (só no Safari) -->
+<section class="fullscreen dark-screen" id="installGate">
+  <div class="fs-inner">
+    <div class="ob-logo">J$</div>
+    <h1>Instale antes<br>de começar</h1>
+    <p>No iPhone, o que você salva no Safari <b>não passa</b> para o app da Tela de Início. Instale primeiro e abra pelo ícone. Assim tudo fica guardado no seu celular.</p>
+    <ol class="gate-steps">
+      <li><span>1</span>Toque em <b>Compartilhar</b> <em class="share-ic"></em> na barra do Safari</li>
+      <li><span>2</span>Escolha <b>Adicionar à Tela de Início</b></li>
+      <li><span>3</span>Abra o <b>JEF Finanças</b> pelo ícone novo</li>
+    </ol>
+    <button class="btn light wide" id="gateContinue">Continuar no navegador mesmo assim</button>
+    <small>Sem conta e sem senha. Os dados ficam só no seu iPhone.</small>
+  </div>
+</section>
+
 <!-- BOAS-VINDAS -->
-<section class="onboard" id="onboard">
-  <div class="ob-inner">
+<section class="fullscreen dark-screen" id="onboard">
+  <div class="fs-inner">
     <div class="ob-logo">J$</div>
     <h1>Bem-vindo ao<br>JEF Finanças</h1>
-    <p>Antes de começar, conte duas coisas.</p>
-    <label class="ob-field"><span>Seu nome</span><input id="obName" placeholder="Como quer ser chamado" autocomplete="given-name"></label>
-    <label class="ob-field"><span>Quanto você ganha por mês</span>
-      <div class="ob-money"><em>R$</em><input id="obIncome" inputmode="decimal" placeholder="0,00" autocomplete="off"></div>
-    </label>
+    <p>Controle seu dinheiro falando. Como quer ser chamado?</p>
+    <label class="ob-field"><span>Seu nome</span><input id="obName" placeholder="Seu nome" autocomplete="given-name" enterkeyhint="go"></label>
     <button class="btn light wide" id="obStart">Começar</button>
-    <small>Seus dados ficam só neste aparelho.</small>
+    <small>Tudo começa em R$ 0,00. Você vai adicionando por voz.</small>
+  </div>
+</section>
+
+<!-- TUTORIAL -->
+<section class="fullscreen" id="tutorial">
+  <div class="fs-inner tut">
+    <div class="tut-top"><span id="tutCount">1/5</span><button class="link" id="tutSkip">Pular</button></div>
+    <div class="tut-track" id="tutTrack">
+      <div class="tut-slide">
+        <div class="tut-ic"><i data-ic="mic"></i></div>
+        <h2>Fale como você conversa</h2>
+        <p>Toque no <b>microfone preto</b> e fale. O app entende o valor, se entrou ou saiu e a categoria. Você vê na hora e pode corrigir.</p>
+      </div>
+      <div class="tut-slide">
+        <div class="tut-ic plus">+</div>
+        <h2>Dinheiro que entrou</h2>
+        <div class="pattern"><b>Entrou</b> [valor] <b>de</b> [o quê] <b>no</b> [onde]</div>
+        <ul class="say">
+          <li>“Entrou 3 mil de salário no banco”</li>
+          <li>“Entrou 200 de freela no pix”</li>
+          <li>“Recebi 150 de venda”</li>
+        </ul>
+      </div>
+      <div class="tut-slide">
+        <div class="tut-ic minus">−</div>
+        <h2>Dinheiro que saiu</h2>
+        <div class="pattern"><b>Saiu</b> [valor] <b>no / de</b> [o quê]</div>
+        <ul class="say">
+          <li>“Saiu 50 no mercado”</li>
+          <li>“Saiu 120 de luz no cartão”</li>
+          <li>“Gastei 30 no Uber e 45 no iFood”</li>
+        </ul>
+      </div>
+      <div class="tut-slide">
+        <div class="tut-ic"><i data-ic="hand"></i></div>
+        <h2>Empréstimos</h2>
+        <div class="pattern"><b>Emprestei</b> [valor] <b>para</b> [pessoa]</div>
+        <ul class="say">
+          <li>“Emprestei 200 para o João” <em>saída</em></li>
+          <li>“O João me devolveu 200” <em>entrada</em></li>
+          <li>“O Pedro me emprestou 500” <em>entrada</em></li>
+        </ul>
+        <p class="small">Tudo vai para a categoria <b>Empréstimos</b>.</p>
+      </div>
+      <div class="tut-slide">
+        <div class="tut-ic"><i data-ic="spark"></i></div>
+        <h2>Dicas para ter controle</h2>
+        <ul class="say tips">
+          <li><b>Data:</b> “ontem”, “anteontem”, “dia 5”</li>
+          <li><b>Categoria certa:</b> diga “categoria lazer”</li>
+          <li><b>Corrigir:</b> toque no registro e edite. O app aprende sua correção</li>
+          <li><b>Gráficos:</b> veja e ajuste seus gastos por categoria</li>
+        </ul>
+      </div>
+    </div>
+    <div class="tut-dots" id="tutDots"></div>
+    <button class="btn dark wide" id="tutNext">Próximo</button>
   </div>
 </section>
 
@@ -41,24 +111,29 @@
       <div class="avatar" id="avatar">J</div>
       <div class="hello-txt"><span id="greet">Olá,</span><b id="hname">Jeff</b></div>
     </div>
-    <button class="eye" id="btnEye" aria-label="Mostrar ou ocultar valores"></button>
+    <div class="top-act">
+      <button class="eye" id="btnHelp" aria-label="Como falar"><i data-ic="help"></i></button>
+      <button class="eye" id="btnEye" aria-label="Mostrar ou ocultar valores"></button>
+    </div>
   </header>
+
+  <div class="safari-banner" id="safariBanner">
+    <span>Você está no Safari. Instale o app para seus dados ficarem guardados.</span>
+    <button id="bannerHow">Como</button>
+  </div>
 
   <main>
     <!-- INÍCIO -->
     <section class="view active" id="v-home">
       <div class="month" data-month></div>
-
       <article class="card" id="totalCard"></article>
       <article class="card dark" id="summaryCard"></article>
-
       <button class="voice-cta" data-voice>
         <span class="vc-ic"><i data-ic="mic"></i></span>
-        <span class="vc-txt"><b>Registrar por voz</b><small>“Entrou 200” · “Saiu 50 no mercado”</small></span>
+        <span class="vc-txt"><b>Registrar por voz</b><small>“Entrou 200 no banco” · “Saiu 50 no mercado”</small></span>
         <i data-ic="right"></i>
       </button>
-
-      <article class="card" id="spendCard"></article>
+      <button class="card spend-btn" id="spendCard" data-go="graficos"></button>
       <article class="card" id="recentCard"></article>
     </section>
 
@@ -79,47 +154,52 @@
       <div id="extList"></div>
     </section>
 
+    <!-- GRÁFICOS -->
+    <section class="view" id="v-graficos">
+      <h1 class="title">Gráficos</h1>
+      <div class="month" data-month></div>
+      <div class="seg" id="chartSeg">
+        <button data-c="out" class="on">Saídas</button>
+        <button data-c="in">Entradas</button>
+      </div>
+      <article class="card" id="chartDonut"></article>
+      <article class="card" id="chartBars"></article>
+      <p class="hint center">Toque numa categoria para ver os registros. Toque num registro para mudar valor, categoria ou descrição.</p>
+      <div id="chartCats"></div>
+    </section>
+
     <!-- AJUSTES -->
     <section class="view" id="v-ajustes">
       <h1 class="title">Ajustes</h1>
 
       <article class="card">
         <label class="field"><span>Seu nome</span><input id="setName" autocomplete="off"></label>
-        <label class="field"><span>Renda mensal (R$)</span><input id="setIncome" inputmode="decimal" autocomplete="off"></label>
-        <p class="hint">A renda mensal já entra no total de cada mês. Fale só as entradas extras.</p>
-      </article>
-
-      <article class="card" id="installCard">
-        <h3>Instalar no iPhone</h3>
-        <ol class="steps">
-          <li>Abra no <b>Safari</b></li>
-          <li>Toque em <b>Compartilhar</b></li>
-          <li><b>Adicionar à Tela de Início</b></li>
-        </ol>
+        <button class="btn outline wide" id="btnTutorial"><i data-ic="help"></i>Ver tutorial de como falar</button>
       </article>
 
       <article class="card">
-        <h3>Como falar</h3>
-        <ul class="examples">
-          <li>“Entrou 300 de freela”</li>
-          <li>“Saiu 50 no mercado”</li>
-          <li>“Gastei 120 de luz ontem”</li>
-          <li>“Saiu 30 no Uber e 45 no iFood”</li>
-          <li>“Paguei 1.500 de aluguel dia 5”</li>
-        </ul>
+        <h3>Minhas categorias</h3>
+        <p class="hint">Crie categorias suas, como “Igreja” ou “Academia”. Fale o nome dela e o registro vai direto para lá.</p>
+        <div class="chips-edit" id="myCats"></div>
+        <button class="btn outline wide" id="btnNewCat"><i data-ic="plus"></i>Nova categoria</button>
       </article>
 
       <article class="card">
-        <h3>Backup</h3>
-        <p class="hint">Os dados ficam só neste aparelho. Guarde uma cópia no app Arquivos ou no iCloud.</p>
+        <h3>Seus dados no iPhone</h3>
+        <p class="hint" id="storageInfo">Os dados ficam salvos só neste aparelho, sem conta.</p>
         <div class="btn-row">
-          <button class="btn dark" id="btnExport"><i data-ic="download"></i>Exportar</button>
-          <label class="btn outline"><i data-ic="upload"></i>Importar<input type="file" id="fileImport" accept="application/json,.json" hidden></label>
+          <button class="btn dark" id="btnCopyData"><i data-ic="copy"></i>Copiar dados</button>
+          <button class="btn outline" id="btnPasteData"><i data-ic="paste"></i>Colar dados</button>
+        </div>
+        <p class="hint">Usou no Safari antes de instalar? Lá, toque em <b>Copiar dados</b>. Depois, aqui no app, toque em <b>Colar dados</b>.</p>
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn outline" id="btnExport"><i data-ic="download"></i>Backup</button>
+          <label class="btn outline"><i data-ic="upload"></i>Restaurar<input type="file" id="fileImport" accept="application/json,.json" hidden></label>
         </div>
       </article>
 
       <button class="btn danger wide" id="btnWipe">Apagar todos os dados</button>
-      <p class="version">JEF Finanças · v2.0</p>
+      <p class="version">JEF Finanças · v3.0</p>
     </section>
   </main>
 
@@ -127,6 +207,7 @@
     <button class="tab active" data-view="home"><i data-ic="home"></i><span>Início</span></button>
     <button class="tab" data-view="extrato"><i data-ic="list"></i><span>Extrato</span></button>
     <button class="mic-tab" data-voice aria-label="Registrar por voz"><i data-ic="mic"></i></button>
+    <button class="tab" data-view="graficos"><i data-ic="chart"></i><span>Gráficos</span></button>
     <button class="tab" data-view="ajustes"><i data-ic="gear"></i><span>Ajustes</span></button>
   </nav>
 </div>
@@ -143,7 +224,11 @@
   <button class="orb" id="orb" aria-label="Falar"><span class="ring"></span><span class="ring r2"></span><i data-ic="mic"></i></button>
   <p class="v-status" id="vStatus">Toque e fale</p>
   <p class="v-transcript" id="vTranscript"></p>
-  <div class="v-hints"><span>“Entrou 200”</span><span>“Saiu 50 no mercado”</span></div>
+  <div class="v-hints">
+    <span><b>Entrou</b> 3 mil de salário no banco</span>
+    <span><b>Saiu</b> 50 no mercado</span>
+    <span><b>Emprestei</b> 200 para o João</span>
+  </div>
   <form class="v-form" id="vForm" autocomplete="off">
     <input id="vInput" placeholder="Ou digite aqui" enterkeyhint="send">
     <button class="send" aria-label="Adicionar"><i data-ic="send"></i></button>
@@ -156,7 +241,7 @@
 <div class="sheet" id="editSheet" role="dialog" aria-modal="true">
   <div class="grab"></div>
   <div class="sheet-head">
-    <h3 id="editTitle">Nova transação</h3>
+    <h3 id="editTitle">Novo registro</h3>
     <button class="x" data-close aria-label="Fechar"><i data-ic="x"></i></button>
   </div>
   <div class="seg" id="typeSeg">
@@ -169,6 +254,8 @@
     <label class="field"><span>Categoria</span><select id="fCat"></select></label>
     <label class="field"><span>Data</span><input id="fDate" type="date"></label>
   </div>
+  <label class="field"><span>Onde (opcional)</span><input id="fWhere" placeholder="Ex.: Banco, Carteira, Pix" autocomplete="off"></label>
+  <p class="hint said" id="fSaid"></p>
   <div class="sheet-actions">
     <button class="btn danger" id="fDelete">Excluir</button>
     <button class="btn dark grow" id="fSave">Salvar</button>
@@ -191,6 +278,18 @@
     <button class="dl" id="dlPdf"><span class="dl-badge">PDF</span><b>PDF</b><small>Para ler e imprimir</small></button>
     <button class="dl" id="dlXlsx"><span class="dl-badge">XLS</span><b>Excel</b><small>Planilha editável</small></button>
   </div>
+</div>
+
+<!-- COLAR DADOS -->
+<div class="sheet" id="pasteSheet" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sheet-head">
+    <h3>Colar dados</h3>
+    <button class="x" data-close aria-label="Fechar"><i data-ic="x"></i></button>
+  </div>
+  <p class="hint">Toque e segure no campo abaixo, escolha <b>Colar</b> e toque em Importar.</p>
+  <textarea id="pasteArea" rows="5" placeholder="Cole aqui os dados copiados"></textarea>
+  <button class="btn dark wide" id="pasteImport">Importar</button>
 </div>
 
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo">Desfazer</button></div>
