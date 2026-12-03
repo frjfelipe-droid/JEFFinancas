@@ -30,6 +30,8 @@
     hand: '<path d="M7 11V7a2 2 0 0 1 4 0v3M11 10V5a2 2 0 0 1 4 0v5M15 10V7a2 2 0 0 1 4 0v6a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-2.7L3.5 14a2 2 0 0 1 3.2-2.4L7 12"/>',
     bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
     bank: '<path d="M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18M12 3l9 5H3l9-5Z"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
     spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/>',
   };
   const ic = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || ''}</svg>`;
@@ -63,7 +65,7 @@
   const standalone = !!(window.navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
 
   /* ---------- armazenamento no aparelho (localStorage + IndexedDB, sem conta) ---------- */
-  function defaults() { return { name: '', onboarded: false, tutorialDone: false, gateSkipped: false, tx: [], cats: [], learn: {}, hide: false, permsAsked: false, seen: [] }; }
+  function defaults() { return { name: '', onboarded: false, tutorialDone: false, gateSkipped: false, tx: [], cats: [], learn: {}, hide: false, permsAsked: false, seen: [], reminders: [] }; }
   function normalize(s) {
     if (!s || !Array.isArray(s.tx)) return null;
     s.tx = s.tx.filter((t) => t && t.amount > 0 && !(t.type === 'transfer' && t.to)).map((t) => ({
@@ -75,6 +77,7 @@
     s.cats = Array.isArray(s.cats) ? s.cats : [];
     s.learn = s.learn && typeof s.learn === 'object' ? s.learn : {};
     s.seen = Array.isArray(s.seen) ? s.seen.slice(-300) : [];
+    s.reminders = Array.isArray(s.reminders) ? s.reminders : [];
     return Object.assign(defaults(), s);
   }
   function loadLocal() { try { return normalize(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return null; } }
@@ -253,9 +256,127 @@
     const where = standalone ? 'neste app do iPhone' : 'neste navegador';
     el.innerHTML = `${S.tx.length} registro${S.tx.length === 1 ? '' : 's'} salvo${S.tx.length === 1 ? '' : 's'} ${where}, sem conta.` + (persisted ? ' Armazenamento protegido ✓' : '');
   }
+  /* ---------- lembretes ---------- */
+  const daysBetween = (a, b) => Math.round((parseDate(b) - parseDate(a)) / 864e5);
+  const addDaysStr = (s, n) => { const d = parseDate(s); d.setDate(d.getDate() + n); return ymd(d); };
+  const alertDate = (r) => addDaysStr(r.due, -(r.alertDays || 0));
+  function remInfo(r) {
+    const n = daysBetween(today(), r.due);
+    const late = n < 0, soon = !late && today() >= alertDate(r);
+    const tag = late ? `atrasado ${-n} dia${n === -1 ? '' : 's'}` : n === 0 ? 'vence hoje' : n === 1 ? 'vence amanhã' : `em ${n} dias`;
+    return { n, late, soon, tag };
+  }
+  const shortDate = (s) => { const d = parseDate(s); return `${WEEK[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`; };
+  const alertLabel = (r) => (r.alertDays ? `aviso dia ${parseDate(alertDate(r)).getDate()}` : 'aviso no dia');
+  function renderReminders() {
+    const list = S.reminders.filter((r) => !r.done).sort((a, b) => a.due.localeCompare(b.due));
+    const rows = list.slice(0, 6).map((r) => {
+      const i = remInfo(r), d = parseDate(r.due);
+      return `<div class="rem ${i.late ? 'late' : i.soon ? 'soon' : ''}">
+        <div class="rem-date"><b>${d.getDate()}</b><span>${MONTHS[d.getMonth()].slice(0, 3)}</span></div>
+        <button class="rem-main" data-rem="${r.id}"><b>${esc(r.title)}</b><small>${r.repeat === 'monthly' ? 'Todo mês · ' : ''}${alertLabel(r)}</small><span class="rem-tag">${i.tag}</span></button>
+        ${r.amount ? `<span class="rem-amt money">${esc(fmt(r.amount))}</span>` : ''}
+        <button class="rem-pay" data-pay="${r.id}" aria-label="${r.kind === 'in' ? 'Recebi' : 'Paguei'}"><i data-ic="check"></i></button></div>`;
+    }).join('');
+    $('#remCard').innerHTML = `<div class="card-head"><span class="t">Lembretes</span><button class="link add" data-newrem><i data-ic="plus"></i>Novo</button></div>
+      ${rows || '<div class="empty">Diga “dia 7 tenho que pagar o João,<br>me avisa dia 5”.</div>'}`;
+  }
+  let editingRem = null, remKind = 'out';
+  function setRemKind(k) { remKind = k; $$('#remKind button').forEach((b) => b.classList.toggle('on', b.dataset.k === k)); }
+  function remInfoText() {
+    const due = $('#rDue').value; if (!due) { $('#rInfo').textContent = ''; return; }
+    const a = addDaysStr(due, -Number($('#rAlert').value));
+    $('#rInfo').textContent = `Aviso em ${shortDate(a)} e no dia ${parseDate(due).getDate()}. Para o aviso chegar com o app fechado, coloque no Calendário.`;
+  }
+  function openRem(r, preset = {}) {
+    editingRem = r ? r.id : null;
+    const d = r || Object.assign({ title: '', amount: 0, due: addDaysStr(today(), 7), alertDays: 2, repeat: 'none', kind: 'out' }, preset);
+    $('#remTitle').textContent = r ? 'Editar lembrete' : 'Novo lembrete';
+    $('#rTitle').value = d.title; $('#rAmount').value = d.amount ? d.amount.toFixed(2).replace('.', ',') : '';
+    $('#rDue').value = d.due; $('#rAlert').value = String([0, 1, 2, 3, 5, 7].includes(d.alertDays) ? d.alertDays : 2);
+    $('#rRepeat').value = d.repeat || 'none'; setRemKind(d.kind || 'out');
+    $('#rDelete').style.display = r ? '' : 'none';
+    remInfoText(); openSheet($('#remSheet'));
+  }
+  function readRemForm() {
+    const title = $('#rTitle').value.trim();
+    if (!title) { toast('Escreva o que é o lembrete'); return null; }
+    if (!$('#rDue').value) { toast('Escolha a data'); return null; }
+    return { title, amount: money($('#rAmount').value), due: $('#rDue').value, alertDays: Number($('#rAlert').value), repeat: $('#rRepeat').value, kind: remKind };
+  }
+  function addReminder(d) {
+    const r = Object.assign({ id: uid(), created: Date.now(), done: false, notifiedOn: '' }, d);
+    S.reminders.push(r); save(); return r;
+  }
+  $('#remKind').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setRemKind(b.dataset.k); });
+  $('#rDue').addEventListener('change', remInfoText); $('#rAlert').addEventListener('change', remInfoText);
+  $('#rSave').addEventListener('click', () => {
+    const d = readRemForm(); if (!d) return;
+    if (editingRem) { const r = S.reminders.find((x) => x.id === editingRem); Object.assign(r, d, { notifiedOn: '' }); save(); toast('Lembrete atualizado'); }
+    else { addReminder(d); toast('Lembrete criado'); }
+    closeSheet(); render(); checkReminders();
+  });
+  $('#rDelete').addEventListener('click', () => {
+    const r = S.reminders.find((x) => x.id === editingRem); if (!r) return;
+    S.reminders = S.reminders.filter((x) => x !== r); save(); closeSheet(); render();
+    toast('Lembrete excluído', () => { S.reminders.push(r); save(); render(); });
+  });
+  $('#rCalendar').addEventListener('click', () => {
+    const d = readRemForm(); if (!d) return;
+    let r = editingRem ? S.reminders.find((x) => x.id === editingRem) : null;
+    if (r) Object.assign(r, d); else { r = addReminder(d); editingRem = r.id; }
+    save(); render(); addToCalendar(r);
+  });
+  function payReminder(r) {
+    const type = r.kind === 'in' ? 'in' : 'out';
+    const desc = r.title.replace(/^(pagar|receber|cobrar)\s+(o |a |do |da |de )?/i, '').trim() || r.title;
+    const prevDue = r.due, prevDone = r.done;
+    const advance = () => { if (r.repeat === 'monthly') { const d = parseDate(r.due); r.due = ymd(new Date(d.getFullYear(), d.getMonth() + 1, d.getDate())); r.notifiedOn = ''; } else r.done = true; };
+    if (r.amount) {
+      const p = P.parse(desc, { customCategories: S.cats });
+      const t = addTx({ type, amount: r.amount, desc: desc.charAt(0).toUpperCase() + desc.slice(1), category: p.category, date: today(), said: '' });
+      advance(); save(); render();
+      toast(`${type === 'in' ? 'Recebido' : 'Pago'}: registrado ${fmt(r.amount)}`, () => { removeTx(t.id); r.due = prevDue; r.done = prevDone; save(); render(); });
+    } else {
+      advance(); save(); render();
+      openEdit(null, { type, desc: desc.charAt(0).toUpperCase() + desc.slice(1) });
+      toast('Lembrete concluído. Coloque o valor pago');
+    }
+  }
+  function icsEsc(x) { return String(x).replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1').replace(/\n/g, '\\n'); }
+  function addToCalendar(r) {
+    const dt = r.due.replace(/-/g, ''), end = addDaysStr(r.due, 1).replace(/-/g, '');
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const summary = `${r.kind === 'in' ? '💰' : '💸'} ${r.title}${r.amount ? ' — ' + fmt(r.amount) : ''}`;
+    const alarm = (hours, label) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(label)}`, `TRIGGER:${hours >= 0 ? 'PT' + hours + 'H' : '-PT' + (-hours) + 'H'}`, 'END:VALARM'];
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//JEF Financas//PT-BR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+      `UID:${r.id}@jeffinancas`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${dt}`, `DTEND;VALUE=DATE:${end}`,
+      `SUMMARY:${icsEsc(summary)}`, `DESCRIPTION:${icsEsc('Lembrete do JEF Finanças' + (r.amount ? '. Valor: ' + fmt(r.amount) : ''))}`];
+    if (r.repeat === 'monthly') lines.push('RRULE:FREQ=MONTHLY');
+    if (r.alertDays > 0) lines.push(...alarm(-(r.alertDays * 24 - 9), `${r.title}: vence em ${r.alertDays} dia${r.alertDays > 1 ? 's' : ''}`));
+    lines.push(...alarm(9, `Hoje: ${r.title}`));
+    lines.push('END:VEVENT', 'END:VCALENDAR');
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    if (isIOS) window.location.href = url; // o iPhone abre "Adicionar ao Calendário"
+    else { const a = document.createElement('a'); a.href = url; a.download = 'lembrete-' + r.due + '.ics'; document.body.appendChild(a); a.click(); a.remove(); }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast('Toque em “Adicionar” no Calendário');
+  }
+  function checkReminders() {
+    const t = today(); let changed = false;
+    S.reminders.filter((r) => !r.done && t >= alertDate(r) && r.notifiedOn !== t).forEach((r) => {
+      const i = remInfo(r);
+      notify(`Lembrete: ${r.title}`, `${i.late ? 'Atrasado' : i.n === 0 ? 'Vence hoje' : 'Vence ' + shortDate(r.due)}${r.amount ? ' · ' + fmt(r.amount) : ''}`);
+      r.notifiedOn = t; changed = true;
+    });
+    if (changed) save();
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkReminders(); render(); } });
+
   function render() {
     showScreens();
-    renderHeader(); renderMonth(); renderHome(); renderExtrato(); renderCharts(); renderSettings();
+    renderHeader(); renderMonth(); renderHome(); renderReminders(); renderExtrato(); renderCharts(); renderSettings();
     paintIcons();
   }
 
@@ -501,6 +622,16 @@
     });
   }
   function handleSpoken(text) {
+    if (P.isReminder(text)) {
+      const rr = P.parseReminder(text, { customCategories: S.cats });
+      if (rr && rr.needsDate) { closeSheet(); setTimeout(() => openRem(null, { title: (P.parseReminder(text + ' dia 1') || {}).title || '' }), 320); toast('Escolha a data do lembrete'); return; }
+      if (rr && rr.reminder) {
+        const r = addReminder({ title: rr.title, amount: rr.amount, due: rr.due, alertDays: rr.alertDays, repeat: rr.repeat, kind: rr.kind });
+        addedReminderItem(r); render(); checkReminders();
+        vStatus('✓ Lembrete criado · toque no calendário para o aviso chegar com o app fechado');
+        return;
+      }
+    }
     const results = interpret(text);
     if (!results.length) results.push({ ok: false, text });
     let ok = 0, lastDate = null;
@@ -519,6 +650,15 @@
       <span class="tx-main"><b>${esc(t.desc)}</b><small>${inc ? 'Entrada' : 'Saída'} · ${esc(t.category)}${t.where ? ' · ' + esc(t.where) : ''} · ${dayLabel(t.date)}</small></span>
       <span class="tx-amt ${inc ? 'pos' : 'neg'}">${inc ? '+' : '−'}${esc(fmt(t.amount))}</span>
       <span class="actions-mini"><button data-edit aria-label="Editar"><i data-ic="pencil"></i></button><button data-undo aria-label="Desfazer"><i data-ic="x"></i></button></span>`;
+    $('#added').prepend(el); paintIcons(el);
+  }
+  function addedReminderItem(r) {
+    const el = document.createElement('div');
+    el.className = 'added-item'; el.dataset.rem = r.id;
+    el.innerHTML = `<span class="tx-ic">⏰</span>
+      <span class="tx-main"><b>${esc(r.title)}</b><small>Lembrete · vence ${shortDate(r.due)} · ${alertLabel(r)}</small></span>
+      ${r.amount ? `<span class="tx-amt">${esc(fmt(r.amount))}</span>` : ''}
+      <span class="actions-mini"><button data-cal aria-label="Calendário"><i data-ic="calendar"></i></button><button data-undorem aria-label="Desfazer"><i data-ic="x"></i></button></span>`;
     $('#added').prepend(el); paintIcons(el);
   }
   function failedItem(r) {
@@ -727,6 +867,11 @@
       }
       return;
     }
+    if (el.matches('[data-newrem]')) return openRem(null);
+    if (el.matches('[data-rem]')) { const r = S.reminders.find((x) => x.id === el.dataset.rem); if (r) openRem(r); return; }
+    if (el.matches('[data-pay]')) { const r = S.reminders.find((x) => x.id === el.dataset.pay); if (r) payReminder(r); return; }
+    if (el.matches('[data-cal]')) { const r = S.reminders.find((x) => x.id === el.closest('.added-item').dataset.rem); if (r) addToCalendar(r); return; }
+    if (el.matches('[data-undorem]')) { const it = el.closest('.added-item'); S.reminders = S.reminders.filter((x) => x.id !== it.dataset.rem); save(); it.remove(); render(); vStatus('Lembrete removido'); return; }
     if (el.matches('[data-undo]')) { const it = el.closest('.added-item'); removeTx(it.dataset.id); it.remove(); render(); vStatus('Removido · toque para falar'); return; }
     if (el.matches('[data-edit]')) { const t = S.tx.find((x) => x.id === el.closest('.added-item').dataset.id); if (t) openEdit(t); }
   });
@@ -774,5 +919,6 @@
 
   render();
   setTimeout(showPill, 1200);
-  window.__jef = { get state() { return S; }, processBank, handleSpoken, render, downloadPDF, downloadXLSX };
+  setTimeout(checkReminders, 1500);
+  window.__jef = { get state() { return S; }, addToCalendar, processBank, handleSpoken, render, downloadPDF, downloadXLSX };
 })();

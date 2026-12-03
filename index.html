@@ -116,6 +116,7 @@
           <li><b>Data:</b> “ontem”, “anteontem”, “dia 5”</li>
           <li><b>Categoria certa:</b> diga “categoria lazer”</li>
           <li><b>Corrigir:</b> toque no registro e edite. O app aprende sua correção</li>
+          <li><b>Lembretes:</b> “dia 7 tenho que pagar o João, me avisa dia 5”</li>
           <li><b>Gráficos:</b> veja e ajuste seus gastos por categoria</li>
         </ul>
       </div>
@@ -148,6 +149,7 @@
       <div class="month" data-month></div>
       <article class="card" id="totalCard"></article>
       <article class="card dark" id="summaryCard"></article>
+      <article class="card" id="remCard"></article>
       <button class="voice-cta" data-voice>
         <span class="vc-ic"><i data-ic="mic"></i></span>
         <span class="vc-txt"><b>Registrar por voz</b><small>“Entrou 200 no banco” · “Saiu 50 no mercado”</small></span>
@@ -244,7 +246,7 @@
       </article>
 
       <button class="btn danger wide" id="btnWipe">Apagar todos os dados</button>
-      <p class="version">JEF Finanças · v4.0</p>
+      <p class="version">JEF Finanças · v5.0</p>
     </section>
   </main>
 
@@ -273,6 +275,7 @@
     <span><b>Entrou</b> 3 mil de salário no banco</span>
     <span><b>Saiu</b> 50 no mercado</span>
     <span><b>Emprestei</b> 200 para o João</span>
+    <span><b>Me lembra</b> dia 7 de pagar o João</span>
   </div>
   <button class="btn outline wide bank-inline" id="bankBtn2"><i data-ic="bank"></i>Colar notificação do banco</button>
   <form class="v-form" id="vForm" autocomplete="off">
@@ -305,6 +308,37 @@
   <div class="sheet-actions">
     <button class="btn danger" id="fDelete">Excluir</button>
     <button class="btn dark grow" id="fSave">Salvar</button>
+  </div>
+</div>
+
+<!-- LEMBRETE -->
+<div class="sheet" id="remSheet" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sheet-head">
+    <h3 id="remTitle">Novo lembrete</h3>
+    <button class="x" data-close aria-label="Fechar"><i data-ic="x"></i></button>
+  </div>
+  <div class="seg" id="remKind">
+    <button data-k="out" class="on">Pagar</button>
+    <button data-k="in">Receber</button>
+  </div>
+  <label class="field" style="margin-top:12px"><span>O quê</span><input id="rTitle" placeholder="Ex.: Pagar João" autocomplete="off"></label>
+  <div class="grid2">
+    <label class="field"><span>Valor (opcional)</span><input id="rAmount" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+    <label class="field"><span>Vence em</span><input id="rDue" type="date"></label>
+  </div>
+  <div class="grid2">
+    <label class="field"><span>Me avisar</span><select id="rAlert">
+      <option value="0">No dia</option><option value="1">1 dia antes</option><option value="2">2 dias antes</option>
+      <option value="3">3 dias antes</option><option value="5">5 dias antes</option><option value="7">1 semana antes</option>
+    </select></label>
+    <label class="field"><span>Repetir</span><select id="rRepeat"><option value="none">Só uma vez</option><option value="monthly">Todo mês</option></select></label>
+  </div>
+  <p class="hint" id="rInfo"></p>
+  <button class="btn outline wide" id="rCalendar"><i data-ic="calendar"></i>Colocar no Calendário do iPhone</button>
+  <div class="sheet-actions">
+    <button class="btn danger" id="rDelete">Excluir</button>
+    <button class="btn dark grow" id="rSave">Salvar</button>
   </div>
 </div>
 

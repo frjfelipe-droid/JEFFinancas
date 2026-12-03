@@ -524,7 +524,73 @@
     return chunks.map((c) => parseBank(c, opts) || Object.assign(parse(c, opts), { bank: false }));
   }
 
-  const api = { parse, parseMany, parseBank, parseBankText, parseNum, splitUtterance, CATEGORY_ICONS, OUT_LIST, IN_LIST, strip };
+
+  /* ---------- lembretes: "dia 7 tenho que pagar o João, me avisa dia 5" ---------- */
+  const REMIND_RE = /(lembrete|lembra|lembrar|lembre|lembrando|tenho que pagar|tenho que receber|preciso pagar|preciso receber|vou pagar|vence|vencimento|agendar|agenda|nao esquecer|nao esqueca|me avisa|me avise|avisar)/;
+  const FUTURE_PAY = /(\bdia\s+\S+.*\b(pagar|receber|cobrar)\b|\b(pagar|receber|cobrar)\b.*\bdia\s+\S+)/;
+  const isReminderText = (k) => REMIND_RE.test(k) || FUTURE_PAY.test(k);
+  function parseReminder(text, opts = {}) {
+    const raw = String(text).replace(/\s+/g, ' ').trim();
+    const k = strip(raw);
+    if (!isReminderText(k)) return null;
+    const now = opts.now ? new Date(opts.now) : new Date();
+    const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const tokens = mergeNumberWords(tokenize(raw));
+    const keys = tokens.map((t) => t.key);
+    const used = new Array(tokens.length).fill(false);
+    // datas citadas
+    const dates = [];
+    const nextDay = (d) => { let c = new Date(today0.getFullYear(), today0.getMonth(), d); if (c < today0) c = new Date(today0.getFullYear(), today0.getMonth() + 1, d); return c; };
+    keys.forEach((kk, i) => {
+      if (kk === 'dia' && isNum(keys[i + 1])) {
+        const d = parseInt(keys[i + 1], 10);
+        if (d >= 1 && d <= 31) { dates.push({ date: nextDay(d), i }); used[i] = used[i + 1] = true; if (/^(no|em|ate)$/.test(keys[i - 1])) used[i - 1] = true; }
+      } else if (kk === 'amanha' && keys[i - 1] !== 'de') { dates.push({ date: new Date(today0.getTime() + 864e5), i }); used[i] = true; }
+      else if (kk === 'hoje') { dates.push({ date: today0, i }); used[i] = true; }
+    });
+    const dm = raw.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+    if (dm) { let y = dm[3] ? +dm[3] : today0.getFullYear(); if (y < 100) y += 2000; let c = new Date(y, +dm[2] - 1, +dm[1]); if (!dm[3] && c < today0) c.setFullYear(y + 1); dates.push({ date: c, i: -1 }); }
+    if (!dates.length) return { needsDate: true, text: raw };
+    dates.sort((a, b) => a.date - b.date);
+    // ordem do mês: "dia 5 avisa, dia 7 paga" — se o aviso cai depois do vencimento no calendário, ajusta
+    const due = dates[dates.length - 1].date;
+    let alertDays = 2;
+    if (dates.length > 1) alertDays = Math.round((due - dates[0].date) / 864e5);
+    const ab = k.match(/(\d+|um|uma|dois|duas|tres|cinco|sete)\s+dias?\s+antes/);
+    if (ab) alertDays = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, cinco: 5, sete: 7 }[ab[1]] || parseInt(ab[1], 10);
+    if (/vespera|um dia antes|1 dia antes/.test(k)) alertDays = 1;
+    if (/no proprio dia|no dia mesmo|so no dia/.test(k)) alertDays = 0;
+    // valor (ignora os números dos dias)
+    let amount = 0;
+    tokens.forEach((t, i) => {
+      if (used[i] || !isNum(t.key) || amount) return;
+      const prev = keys[i - 1], next = keys[i + 1];
+      if (prev === 'r$' || CURRENCY.has(next) || (!/^(dias?|antes)$/.test(next || '') && parseNum(t.key) >= 1 && !/\//.test(t.raw))) {
+        if (/^(dias?)$/.test(next || '')) return;
+        amount = parseNum(t.key); used[i] = true;
+      }
+    });
+    if (amount && amount < 32 && !/r\$|reais|real/.test(k)) amount = 0; // provavelmente era um dia
+    // título
+    const kind = /(receber|cobrar|me paga|me pagar|vai me pagar)/.test(k) ? 'in' : 'out';
+    let title = '';
+    const vm = raw.match(/\b(pagar|receber|cobrar|comprar|transferir|depositar|renovar|mandar|enviar|devolver)\b\s*(.*)$/i);
+    if (vm) {
+      let rest = vm[2]
+        .split(/[,.;!?]|\s(?:dia|no dia|r\$|todo|todos|me avisa|me avise|avisa|avise|lembra|lembre|antes|e depois|que ele|ele|ela|amanh[ãa]|hoje|at[ée])\b/i)[0]
+        .replace(/\b(\d+[\d.,]*)\s*(reais|real)?\b/gi, '').replace(/^(o|a|os|as|pro|pra|para o|para a|para|ao|à|um|uma)\s+/i, '').replace(/^(de|do|da)\s+/i, (m) => (/^(receber|cobrar)$/i.test(vm[1]) ? m : '')).trim();
+      rest = rest.split(' ').slice(0, 5).map((w) => (/^(de|da|do|das|dos|e|o|a|os|as|no|na)$/i.test(w) ? w.toLowerCase() : cap(w))).join(' ');
+      title = cap(vm[1].toLowerCase()) + (rest ? ' ' + rest : '');
+    }
+    if (!title) {
+      const p = parse(raw.replace(/\bdia\s+\S+/gi, '').replace(/\b(lembrete|lembra|lembrar|lembre|vence|vencimento|agendar|agenda|me avisa|me avise|avisar|tenho que|preciso|n[ãa]o esquecer)\b/gi, ''), opts);
+      title = p.desc && !/^(Saída|Entrada)$/.test(p.desc) ? p.desc + (p.where ? ' · ' + p.where : '') : 'Pagamento';
+    }
+    const repeat = /(todo mes|todos os meses|mensal|todo dia \d+|todo dia)/.test(k) ? 'monthly' : 'none';
+    return { reminder: true, text: raw, title, amount: Math.round(amount * 100) / 100, due: ymd(due), alertDays: Math.max(0, alertDays), kind, repeat };
+  }
+
+  const api = { parse, parseMany, parseBank, parseBankText, parseReminder, isReminder: (t) => isReminderText(strip(String(t))), parseNum, splitUtterance, CATEGORY_ICONS, OUT_LIST, IN_LIST, strip };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.JEFParser = api;
 })(typeof window !== 'undefined' ? window : globalThis);

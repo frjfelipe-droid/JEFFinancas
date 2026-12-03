@@ -336,3 +336,26 @@ textarea { width: 100%; border-radius: 14px; border: 1px solid var(--line); back
 .clip-pill { position: fixed; left: 50%; top: calc(var(--safe-top) + 10px); transform: translate(-50%, -140%); background: var(--ink); color: #fff; border-radius: 999px; padding: 10px 16px; font-size: 13px; display: flex; align-items: center; gap: 8px; z-index: 55; transition: transform .3s; white-space: nowrap; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
 .clip-pill.on { transform: translate(-50%, 0); }
 .clip-pill b { font-weight: 600; text-decoration: underline; }
+
+/* lembretes */
+.rem { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.rem:last-child { border-bottom: 0; }
+.rem-main { flex: 1; min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 2px; }
+.rem-main b { font-weight: 500; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rem-main small { color: var(--muted); font-size: 12px; }
+.rem-date { width: 42px; height: 46px; border-radius: 12px; background: var(--soft); display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none; line-height: 1; }
+.rem-date b { font-size: 17px; font-weight: 600; }
+.rem-date span { font-size: 10px; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
+.rem.soon .rem-date { background: var(--ink); color: #fff; }
+.rem.soon .rem-date span { color: #AAA; }
+.rem.late .rem-date { background: var(--red); color: #fff; }
+.rem.late .rem-date span { color: #FFD0D6; }
+.rem-tag { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--ink-2); align-self: flex-start; margin-top: 2px; }
+.rem.soon .rem-tag { background: var(--ink); color: #fff; }
+.rem.late .rem-tag { background: #FDECEE; color: var(--red); }
+.rem-amt { font-weight: 500; font-size: 14px; white-space: nowrap; }
+.rem-pay { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #D6D6D4; display: grid; place-items: center; flex: none; }
+.rem-pay i[data-ic] { width: 16px; height: 16px; }
+.rem-pay:active { background: var(--ink); color: #fff; }
+.card-head .link.add { color: var(--ink); font-weight: 500; display: flex; align-items: center; gap: 2px; }
+.card-head .link.add i[data-ic] { width: 15px; height: 15px; }

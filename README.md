@@ -26,6 +26,13 @@ Controle financeiro pessoal **por voz**, feito para o iPhone. Fale e ele vai adi
 Várias de uma vez: “saiu 30 no Uber e 45 no iFood”. Datas: “ontem”, “anteontem”, “dia 5”.
 Corrigiu a categoria de um registro? O app **aprende** e usa a mesma categoria da próxima vez.
 
+## Lembretes
+Fale: **“dia 7 tenho que pagar o João, me avisa dia 5”** · “me lembra dia 10 de pagar o aluguel 1.500 todo mês” · “dia 20 tenho que receber 300 do Pedro”.
+- Aparece em **Lembretes** na tela inicial, destacado quando chega o dia do aviso (vermelho se atrasar).
+- Botão ✓ **Paguei/Recebi**: registra a saída/entrada e, se for mensal, já passa para o próximo mês.
+- **Colocar no Calendário do iPhone**: cria o evento com alerta no dia do aviso (9h) e no vencimento, e chega **mesmo com o app fechado**.
+- Com o app aberto, também avisa por notificação.
+
 ## Registro automático do banco
 O iPhone não deixa nenhum app ler as notificações de outro app. Então funciona assim:
 - **Copiar e colar:** toque e segure a notificação ou o SMS do banco → Copiar → no JEF, **Adicionar do banco**.
