@@ -33,15 +33,20 @@ Fale: **“dia 7 tenho que pagar o João, me avisa dia 5”** · “me lembra di
 - **Colocar no Calendário do iPhone**: cria o evento com alerta no dia do aviso (9h) e no vencimento, e chega **mesmo com o app fechado**.
 - Com o app aberto, também avisa por notificação.
 
-## Registro automático do banco
-O iPhone não deixa nenhum app ler as notificações de outro app. Então funciona assim:
-- **Copiar e colar:** toque e segure a notificação ou o SMS do banco → Copiar → no JEF, **Adicionar do banco**.
-  Ele lê o valor, se entrou ou saiu, quem mandou ou onde foi a compra, e a data. Não duplica se colar duas vezes.
-- **Quase automático (SMS):** Atalhos → Automação → **Mensagem** contém “R$” → Executar Imediatamente →
-  *Copiar para Área de Transferência* (Mensagem) + *Mostrar Notificação*. Ao receber, abra o JEF e toque em **Adicionar do banco**.
-- **Lembrete diário:** Atalhos → Automação → **Horário do Dia** → *Mostrar Notificação* “Registre seus gastos”.
+## Microfone (iPhone)
+Na primeira vez, toque em **Permitir microfone**. O iPhone mostra “Permitir”, e a voz passa a funcionar, com o microfone do iPhone, AirPods ou fone.
+Se aparecer erro: **Safari › aA › Ajustes do Site › Microfone › Permitir**. E o **Ditado** precisa estar ativo: **Ajustes › Geral › Teclado › Ativar Ditado**.
 
-Entende mensagens como “Pix recebido: R$ 150,00 de João”, “Compra aprovada R$ 45,90 em Padaria”, “Pix enviado R$ 80,00 para Ana”, “Pagamento de boleto R$ 210,35”.
+## Registro automático (app Atalhos)
+O iPhone não deixa nenhum app ler notificações de outro app. O Atalhos manda os dados para o JEF sozinho:
+- **SMS do banco:** Automação › Mensagem contém “R$” › Executar Imediatamente › *Codificar URL* (Mensagem) › *Abrir URLs*:
+  `https://frjfelipe-droid.github.io/JEFFinancas/?add=` + Texto codificado
+- **E-mail do banco:** Automação › E-mail (remetente do banco) › mesmo esquema com o Assunto
+- **Apple Pay:** Automação › Transação › *Codificar URL* (Comerciante) › *Abrir URLs*:
+  `https://frjfelipe-droid.github.io/JEFFinancas/?valor=` Quantia `&loja=` Texto codificado
+
+O JEF abre por um instante, registra, mostra “Registrado ✓” e ignora repetições.
+O ícone da Tela de Início abre pelo **Safari** (é o mesmo armazenamento que o Atalhos usa). Abra o app pelo menos uma vez por semana e faça backup de vez em quando.
 
 ## Recursos
 - Tudo começa em R$ 0,00 e é calculado **por mês**

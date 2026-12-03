@@ -3,8 +3,6 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="JEF Finanças">
   <meta name="theme-color" content="#F2F2F0">
@@ -139,7 +137,7 @@
   </header>
 
   <div class="safari-banner" id="safariBanner">
-    <span>Você está no Safari. Instale o app para seus dados ficarem guardados.</span>
+    <span>Nova versão: para o registro automático funcionar, mude o app para o Safari.</span>
     <button id="bannerHow">Como</button>
   </div>
 
@@ -210,18 +208,42 @@
         <div class="perm-row"><span><i data-ic="bell"></i>Notificações</span><b id="notifStatus2">—</b><button class="btn outline sm" id="askNotif2">Permitir</button></div>
       </article>
 
-      <article class="card">
-        <h3>Registro automático do banco</h3>
-        <p class="hint">Use o app <b>Atalhos</b> do iPhone para registrar o que chega por SMS do banco, quase sem tocar em nada:</p>
-        <ol class="auto-steps">
-          <li>Abra <b>Atalhos</b> → <b>Automação</b> → <b>+</b> → <b>Mensagem</b></li>
-          <li>Em “Mensagem contém”, escreva <b>R$</b> (ou o nome do seu banco). Marque <b>Executar Imediatamente</b></li>
-          <li>Adicione a ação <b>Copiar para Área de Transferência</b> com a <b>Mensagem</b></li>
-          <li>Adicione <b>Mostrar Notificação</b>: “Toque no JEF para registrar”</li>
-          <li>Ao receber o aviso, abra o JEF e toque em <b>Adicionar do banco</b>. Pronto</li>
-        </ol>
-        <p class="hint">Banco que avisa só por notificação do app? Toque e segure a notificação, copie o texto e use <b>Adicionar do banco</b>.</p>
-        <p class="hint"><b>Lembrete diário:</b> em Atalhos → Automação → <b>Horário do Dia</b> (ex.: 21h) → <b>Mostrar Notificação</b>: “Registre seus gastos de hoje”.</p>
+      <article class="card" id="autoCard">
+        <h3>Registro automático (sem digitar)</h3>
+        <p class="hint">O app <b>Atalhos</b> do iPhone avisa o JEF sozinho quando chega um SMS do banco, um e-mail do banco ou quando você paga com Apple Pay. Configure uma vez:</p>
+
+        <div class="auto-block">
+          <b class="auto-h">💬 SMS do banco (Pix, transferência, compra)</b>
+          <ol class="auto-steps">
+            <li>Atalhos → <b>Automação</b> → <b>+</b> → <b>Mensagem</b></li>
+            <li>“Mensagem contém”: <b>R$</b> → <b>Executar Imediatamente</b> → Seguinte</li>
+            <li>Ação <b>Codificar URL</b> → toque na variável e escolha <b>Mensagem</b></li>
+            <li>Ação <b>Abrir URLs</b> → cole o link abaixo e, no fim, coloque a variável <b>Texto codificado</b></li>
+          </ol>
+          <button class="btn outline wide sm-btn" data-copylink="add"><i data-ic="copy"></i>Copiar link do SMS</button>
+        </div>
+
+        <div class="auto-block">
+          <b class="auto-h">📧 E-mail do banco</b>
+          <ol class="auto-steps">
+            <li>Atalhos → Automação → <b>+</b> → <b>E-mail</b> → em Remetente, escolha o e-mail do banco → <b>Executar Imediatamente</b></li>
+            <li><b>Codificar URL</b> com o <b>Assunto</b> do e-mail (ou o Corpo)</li>
+            <li><b>Abrir URLs</b> → mesmo link do SMS + <b>Texto codificado</b></li>
+          </ol>
+        </div>
+
+        <div class="auto-block">
+          <b class="auto-h">💳 Compras no Apple Pay</b>
+          <ol class="auto-steps">
+            <li>Atalhos → Automação → <b>+</b> → <b>Transação</b> → escolha seus cartões → <b>Executar Imediatamente</b></li>
+            <li><b>Codificar URL</b> com o <b>Comerciante</b></li>
+            <li><b>Abrir URLs</b> → cole o link abaixo, coloque <b>Quantia</b> depois de <code>valor=</code> e o <b>Texto codificado</b> depois de <code>loja=</code></li>
+          </ol>
+          <button class="btn outline wide sm-btn" data-copylink="pay"><i data-ic="copy"></i>Copiar link do Apple Pay</button>
+        </div>
+
+        <p class="hint">Quando chegar, o JEF abre por um instante, registra e mostra “Registrado ✓”. Repetições são ignoradas.<br>Banco que só manda notificação no app dele (sem SMS/e-mail): copie a notificação e toque em <b>Adicionar do banco</b>.</p>
+        <button class="btn dark wide" id="btnTestAuto">Testar agora</button>
       </article>
 
       <article class="card">
@@ -246,7 +268,7 @@
       </article>
 
       <button class="btn danger wide" id="btnWipe">Apagar todos os dados</button>
-      <p class="version">JEF Finanças · v6.0</p>
+      <p class="version">JEF Finanças · v7.0</p>
     </section>
   </main>
 
@@ -380,6 +402,20 @@
 </div>
 
 <button class="clip-pill" id="clipPill"><i data-ic="bank"></i>Copiou uma notificação do banco? <b>Adicionar</b></button>
+<!-- REGISTRADO AUTOMATICAMENTE -->
+<section class="auto-done" id="autoDone">
+  <div class="ad-inner">
+    <div class="ad-check"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg></div>
+    <h2 id="adTitle">Registrado</h2>
+    <div id="adList"></div>
+    <p class="ad-hint" id="adHint">Pode fechar. Já está salvo no JEF.</p>
+    <div class="btn-row">
+      <button class="btn outline" id="adUndo">Desfazer</button>
+      <button class="btn dark" id="adOpen">Abrir o JEF</button>
+    </div>
+  </div>
+</section>
+
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo">Desfazer</button></div>
 
 <script src="parser.js"></script>
