@@ -49,7 +49,7 @@
     ['Transporte', ['uber', '99', 'taxi', 'onibus', 'metro', 'gasolina', 'combustivel', 'posto', 'estacionamento', 'pedagio', 'etanol', 'oficina', 'mecanico', 'ipva', 'carro', 'moto', 'trem', 'bilhete unico']],
     ['Contas', ['luz', 'energia', 'agua', 'internet', 'gas', 'telefone', 'celular', 'plano do celular', 'conta de luz', 'conta de agua', 'boleto']],
     ['Moradia', ['aluguel', 'condominio', 'iptu', 'reforma', 'moveis', 'casa', 'faxina', 'diarista']],
-    ['Saúde', ['farmacia', 'remedio', 'remedios', 'medico', 'consulta', 'exame', 'exames', 'dentista', 'hospital', 'plano de saude', 'academia', 'psicologo', 'terapia']],
+    ['Saúde', ['farmacia', 'remedio', 'remedios', 'medico', 'consulta', 'exame', 'exames', 'dentista', 'hospital', 'plano de saude', 'academia', 'psicologo', 'terapia', 'drogasil', 'droga raia', 'raia', 'pague menos', 'panvel', 'drogaria']],
     ['Assinaturas', ['netflix', 'spotify', 'prime video', 'disney', 'hbo', 'max', 'youtube', 'icloud', 'assinatura', 'chatgpt', 'deezer', 'globoplay', 'apple']],
     ['Lazer', ['cinema', 'bar', 'show', 'festa', 'balada', 'cerveja', 'jogo', 'ingresso', 'parque', 'role', 'churrasco', 'praia']],
     ['Viagem', ['viagem', 'hotel', 'airbnb', 'passagem', 'passagens', 'aviao', 'pousada']],
@@ -68,7 +68,7 @@
     ['Empréstimos', ['me emprestou', 'me emprestaram', 'emprestado', 'emprestada', 'emprestimo', 'emprestimos', 'me devolveu', 'me devolveram']],
     ['Presente', ['presente', 'me deu', 'me deram', 'mesada']],
   ];
-  [CATEGORIES_OUT, CATEGORIES_IN].forEach((list) => list.forEach((c) => { const n = strip(c[0]); if (!c[1].includes(n)) c[1].push(n); }));
+  [CATEGORIES_OUT, CATEGORIES_IN].forEach((list) => list.forEach((c) => { const n = strip(c[0]); if (n !== 'cartao' && !c[1].includes(n)) c[1].push(n); }));
 
   const CATEGORY_ICONS = {
     'Mercado': '🛒', 'Alimentação': '🍔', 'Transporte': '🚗', 'Contas': '💡', 'Moradia': '🏠', 'Saúde': '💊',
@@ -454,7 +454,77 @@
     return out;
   }
 
-  const api = { parse, parseMany, parseNum, splitUtterance, CATEGORY_ICONS, OUT_LIST, IN_LIST, strip };
+
+  /* ---------- mensagens / notificações de banco ---------- */
+  const BANKS = { nubank: 'Nubank', itau: 'Itaú', bradesco: 'Bradesco', santander: 'Santander', caixa: 'Caixa', inter: 'Inter',
+    c6: 'C6', picpay: 'PicPay', 'banco do brasil': 'Banco do Brasil', sicoob: 'Sicoob', neon: 'Neon', 'mercado pago': 'Mercado Pago', next: 'Next', original: 'Original', sicredi: 'Sicredi', btg: 'BTG' };
+  const titleCase = (x) => x.toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(Da|De|Do|Das|Dos|E)\b/g, (w) => w.toLowerCase());
+  function parseBank(text, opts = {}) {
+    const t = String(text).replace(/\s+/g, ' ').trim();
+    const k = strip(t);
+    const m = t.match(/R\$\s*(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?|\d+(?:\.\d{2}))/i);
+    if (!m) return null;
+    if (!/(pix|transfer|ted\b|doc\b|compra|aprovad|recebid|recebeu|enviad|debit|credit|cartao|pagamento|boleto|saque|deposit)/.test(k)) return null;
+    const now = opts.now ? new Date(opts.now) : new Date();
+    const amount = Math.round(parseNum(m[1]) * 100) / 100;
+    const type = /(recebid|recebeu|voce recebeu|credito em conta|deposito recebido|entrou|caiu na sua conta|estorno|devolucao)/.test(k) ? 'in' : 'out';
+    const after = t.slice(m.index + m[0].length), before = t.slice(0, m.index);
+    const NAME = "([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9'&*.\\- ]{1,40}?)";
+    const STOP = "(?=\\s*(?:[,;:()]|\\.(?:\\s|$)|$|\\s(?:em|no|na|nos|às|as|via|com|cpf|cnpj|chave|pelo|pela|hoje|ontem|valor|realizad|aprovad|foi|final)\\b|\\s\\d))";
+    const preps = type === 'in' ? '(?:de|do|da|por)' : '(?:em|para|pra|no estabelecimento|na loja|loja|a)';
+    const re = new RegExp('\\b' + preps + '\\s+' + NAME + STOP, 'gi');
+    let who = '';
+    for (const part of [after, before]) {
+      let mm; re.lastIndex = 0;
+      while ((mm = re.exec(part))) {
+        const cand = mm[1].replace(/\*/g, ' ').replace(/\s+/g, ' ').trim();
+        const ck = strip(cand);
+        if (/^(r\$|sua conta|seu cartao|cartao|conta|credito|debito|pix|transferencia|compra|um pix|uma transferencia|forma|valor)/.test(ck)) continue;
+        who = cand; break;
+      }
+      if (who) break;
+    }
+    if (who && who === who.toUpperCase()) who = titleCase(who);
+    let where = '';
+    if (/\bpix\b/.test(k)) where = 'Pix';
+    else if (/(cartao|credito|debito)/.test(k)) where = 'Cartão';
+    else for (const b in BANKS) if (k.includes(b)) { where = BANKS[b]; break; }
+    let date = ymd(now);
+    const dm = t.match(/\b(\d{2})\/(\d{2})(?:\/(\d{2,4}))?\b/);
+    if (dm) {
+      const d = +dm[1], mo = +dm[2] - 1; let y = dm[3] ? +dm[3] : now.getFullYear(); if (y < 100) y += 2000;
+      const cand = new Date(y, mo, d);
+      if (!isNaN(cand) && mo < 12 && d <= 31) { if (!dm[3] && cand > now) cand.setFullYear(y - 1); date = ymd(cand); }
+    }
+    const joined = ' ' + strip(who + ' ' + t).replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ') + ' ';
+    let category, desc;
+    const isPixOrTransfer = /(pix|transfer|ted\b|doc\b)/.test(k);
+    if (type === 'in') {
+      category = matchCategory(joined, CATEGORIES_IN) || 'Outras entradas';
+      desc = who ? (isPixOrTransfer ? (/pix/.test(k) ? 'Pix de ' : 'Transferência de ') + who : who) : (/pix/.test(k) ? 'Pix recebido' : isPixOrTransfer ? 'Transferência recebida' : 'Entrada');
+    } else if (isPixOrTransfer && !/compra/.test(k)) {
+      category = 'Transferência';
+      desc = who ? (/pix/.test(k) ? 'Pix para ' : 'Transferência para ') + who : (/pix/.test(k) ? 'Pix enviado' : 'Transferência enviada');
+    } else {
+      category = (who && matchCategory(' ' + strip(who).replace(/[^\w\s]/g, ' ') + ' ', CATEGORIES_OUT)) || matchCategory(joined, CATEGORIES_OUT) || 'Outros';
+      if (/boleto|pagamento de conta/.test(k) && category === 'Outros') category = 'Contas';
+      desc = who || (/boleto/.test(k) ? 'Boleto' : /saque/.test(k) ? 'Saque' : 'Compra');
+    }
+    return { ok: amount > 0, bank: true, text: t, type, typeExplicit: true, amount, desc: cap(desc), category, where, date };
+  }
+  function parseBankText(text, opts = {}) {
+    // separa várias notificações coladas juntas
+    const lines = String(text).split(/\n+/).map((l) => l.trim()).filter(Boolean);
+    const chunks = []; let buf = '';
+    for (const l of lines) {
+      buf = buf ? buf + ' ' + l : l;
+      if (/R\$\s*\d/.test(l)) { chunks.push(buf); buf = ''; }
+    }
+    if (buf && chunks.length) chunks[chunks.length - 1] += ' ' + buf; else if (buf) chunks.push(buf);
+    return chunks.map((c) => parseBank(c, opts) || Object.assign(parse(c, opts), { bank: false }));
+  }
+
+  const api = { parse, parseMany, parseBank, parseBankText, parseNum, splitUtterance, CATEGORY_ICONS, OUT_LIST, IN_LIST, strip };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.JEFParser = api;
 })(typeof window !== 'undefined' ? window : globalThis);

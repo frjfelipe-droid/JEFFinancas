@@ -48,6 +48,26 @@
   </div>
 </section>
 
+<!-- PERMISSÕES -->
+<section class="fullscreen" id="permScreen">
+  <div class="fs-inner">
+    <h1 class="perm-title">Permissões</h1>
+    <p class="perm-sub">Para registrar falando e receber avisos, permita:</p>
+    <div class="perm-card">
+      <div class="perm-ic"><i data-ic="mic"></i></div>
+      <div class="perm-txt"><b>Microfone</b><small id="micStatus">Para você falar “entrou 200 no banco”.</small></div>
+      <button class="btn dark sm" id="askMic">Permitir</button>
+    </div>
+    <div class="perm-card">
+      <div class="perm-ic"><i data-ic="bell"></i></div>
+      <div class="perm-txt"><b>Notificações</b><small id="notifStatus">Avisos de registros adicionados do banco.</small></div>
+      <button class="btn dark sm" id="askNotif">Permitir</button>
+    </div>
+    <button class="btn dark wide" id="permContinue">Continuar</button>
+    <button class="link center-link" id="permSkip">Agora não</button>
+  </div>
+</section>
+
 <!-- TUTORIAL -->
 <section class="fullscreen" id="tutorial">
   <div class="fs-inner tut">
@@ -133,6 +153,11 @@
         <span class="vc-txt"><b>Registrar por voz</b><small>“Entrou 200 no banco” · “Saiu 50 no mercado”</small></span>
         <i data-ic="right"></i>
       </button>
+      <button class="voice-cta bank-cta" id="bankBtn">
+        <span class="vc-ic light"><i data-ic="bank"></i></span>
+        <span class="vc-txt"><b>Adicionar do banco</b><small>Copie a notificação do Pix ou da compra e toque aqui</small></span>
+        <i data-ic="right"></i>
+      </button>
       <button class="card spend-btn" id="spendCard" data-go="graficos"></button>
       <article class="card" id="recentCard"></article>
     </section>
@@ -178,6 +203,26 @@
       </article>
 
       <article class="card">
+        <h3>Permissões</h3>
+        <div class="perm-row"><span><i data-ic="mic"></i>Microfone</span><b id="micStatus2">—</b><button class="btn outline sm" id="askMic2">Permitir</button></div>
+        <div class="perm-row"><span><i data-ic="bell"></i>Notificações</span><b id="notifStatus2">—</b><button class="btn outline sm" id="askNotif2">Permitir</button></div>
+      </article>
+
+      <article class="card">
+        <h3>Registro automático do banco</h3>
+        <p class="hint">Use o app <b>Atalhos</b> do iPhone para registrar o que chega por SMS do banco, quase sem tocar em nada:</p>
+        <ol class="auto-steps">
+          <li>Abra <b>Atalhos</b> → <b>Automação</b> → <b>+</b> → <b>Mensagem</b></li>
+          <li>Em “Mensagem contém”, escreva <b>R$</b> (ou o nome do seu banco). Marque <b>Executar Imediatamente</b></li>
+          <li>Adicione a ação <b>Copiar para Área de Transferência</b> com a <b>Mensagem</b></li>
+          <li>Adicione <b>Mostrar Notificação</b>: “Toque no JEF para registrar”</li>
+          <li>Ao receber o aviso, abra o JEF e toque em <b>Adicionar do banco</b>. Pronto</li>
+        </ol>
+        <p class="hint">Banco que avisa só por notificação do app? Toque e segure a notificação, copie o texto e use <b>Adicionar do banco</b>.</p>
+        <p class="hint"><b>Lembrete diário:</b> em Atalhos → Automação → <b>Horário do Dia</b> (ex.: 21h) → <b>Mostrar Notificação</b>: “Registre seus gastos de hoje”.</p>
+      </article>
+
+      <article class="card">
         <h3>Minhas categorias</h3>
         <p class="hint">Crie categorias suas, como “Igreja” ou “Academia”. Fale o nome dela e o registro vai direto para lá.</p>
         <div class="chips-edit" id="myCats"></div>
@@ -199,7 +244,7 @@
       </article>
 
       <button class="btn danger wide" id="btnWipe">Apagar todos os dados</button>
-      <p class="version">JEF Finanças · v3.0</p>
+      <p class="version">JEF Finanças · v4.0</p>
     </section>
   </main>
 
@@ -229,6 +274,7 @@
     <span><b>Saiu</b> 50 no mercado</span>
     <span><b>Emprestei</b> 200 para o João</span>
   </div>
+  <button class="btn outline wide bank-inline" id="bankBtn2"><i data-ic="bank"></i>Colar notificação do banco</button>
   <form class="v-form" id="vForm" autocomplete="off">
     <input id="vInput" placeholder="Ou digite aqui" enterkeyhint="send">
     <button class="send" aria-label="Adicionar"><i data-ic="send"></i></button>
@@ -284,14 +330,15 @@
 <div class="sheet" id="pasteSheet" role="dialog" aria-modal="true">
   <div class="grab"></div>
   <div class="sheet-head">
-    <h3>Colar dados</h3>
+    <h3 id="pasteTitle">Colar dados</h3>
     <button class="x" data-close aria-label="Fechar"><i data-ic="x"></i></button>
   </div>
-  <p class="hint">Toque e segure no campo abaixo, escolha <b>Colar</b> e toque em Importar.</p>
+  <p class="hint" id="pasteHint">Toque e segure no campo abaixo, escolha <b>Colar</b> e toque em Importar.</p>
   <textarea id="pasteArea" rows="5" placeholder="Cole aqui os dados copiados"></textarea>
   <button class="btn dark wide" id="pasteImport">Importar</button>
 </div>
 
+<button class="clip-pill" id="clipPill"><i data-ic="bank"></i>Copiou uma notificação do banco? <b>Adicionar</b></button>
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo">Desfazer</button></div>
 
 <script src="parser.js"></script>

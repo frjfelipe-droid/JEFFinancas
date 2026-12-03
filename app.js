@@ -28,6 +28,8 @@
     copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
     paste: '<path d="M9 4h6v3H9zM8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"/>',
     hand: '<path d="M7 11V7a2 2 0 0 1 4 0v3M11 10V5a2 2 0 0 1 4 0v5M15 10V7a2 2 0 0 1 4 0v6a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-2.7L3.5 14a2 2 0 0 1 3.2-2.4L7 12"/>',
+    bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+    bank: '<path d="M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18M12 3l9 5H3l9-5Z"/>',
     spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/>',
   };
   const ic = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || ''}</svg>`;
@@ -61,7 +63,7 @@
   const standalone = !!(window.navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
 
   /* ---------- armazenamento no aparelho (localStorage + IndexedDB, sem conta) ---------- */
-  function defaults() { return { name: '', onboarded: false, tutorialDone: false, gateSkipped: false, tx: [], cats: [], learn: {}, hide: false }; }
+  function defaults() { return { name: '', onboarded: false, tutorialDone: false, gateSkipped: false, tx: [], cats: [], learn: {}, hide: false, permsAsked: false, seen: [] }; }
   function normalize(s) {
     if (!s || !Array.isArray(s.tx)) return null;
     s.tx = s.tx.filter((t) => t && t.amount > 0 && !(t.type === 'transfer' && t.to)).map((t) => ({
@@ -72,6 +74,7 @@
     delete s.accounts; delete s.income;
     s.cats = Array.isArray(s.cats) ? s.cats : [];
     s.learn = s.learn && typeof s.learn === 'object' ? s.learn : {};
+    s.seen = Array.isArray(s.seen) ? s.seen.slice(-300) : [];
     return Object.assign(defaults(), s);
   }
   function loadLocal() { try { return normalize(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return null; } }
@@ -243,6 +246,7 @@
       ? S.cats.map((c, i) => `<button data-delcat="${i}">${c.type === 'in' ? '+' : '−'} ${esc(c.name)} <i data-ic="x"></i></button>`).join('')
       : '<span class="none">Nenhuma ainda.</span>';
     renderStorageInfo();
+    paintPerms();
   }
   function renderStorageInfo() {
     const el = $('#storageInfo'); if (!el) return;
@@ -261,11 +265,69 @@
     let screen = null;
     if (forceGate || (!S.onboarded && isIOS && !standalone && !S.gateSkipped)) screen = 'installGate';
     else if (!S.onboarded) screen = 'onboard';
+    else if (!S.permsAsked) screen = 'permScreen';
     else if (!S.tutorialDone || forceTutorial) screen = 'tutorial';
-    ['installGate', 'onboard', 'tutorial'].forEach((id) => $('#' + id).classList.toggle('on', id === screen));
+    ['installGate', 'onboard', 'permScreen', 'tutorial'].forEach((id) => $('#' + id).classList.toggle('on', id === screen));
     document.body.classList.toggle('has-screen', !!screen);
     if (screen === 'tutorial') setupTutorial();
+    if (screen === 'permScreen') refreshPerms();
   }
+
+  /* ---------- permissões: microfone e notificações ---------- */
+  const permState = { mic: 'unknown', notif: 'unknown' };
+  async function refreshPerms() {
+    try {
+      if (navigator.permissions && navigator.permissions.query) {
+        const r = await navigator.permissions.query({ name: 'microphone' });
+        permState.mic = r.state; r.onchange = () => { permState.mic = r.state; paintPerms(); };
+      }
+    } catch (e) { /* Safari antigo */ }
+    if (S.micOk && permState.mic === 'unknown') permState.mic = 'granted';
+    permState.notif = 'Notification' in window ? Notification.permission : 'unsupported';
+    paintPerms();
+  }
+  function paintPerms() {
+    const mic = permState.mic, nt = permState.notif;
+    const micTxt = mic === 'granted' ? 'Permitido ✓' : mic === 'denied' ? 'Bloqueado. Libere em Ajustes do iPhone › Safari › Microfone' : 'Para você falar “entrou 200 no banco”.';
+    const ntTxt = nt === 'granted' ? 'Permitido ✓' : nt === 'denied' ? 'Bloqueado. Libere em Ajustes do iPhone › Notificações'
+      : nt === 'unsupported' ? (isIOS && !standalone ? 'Instale o app na Tela de Início para ativar' : 'Não disponível neste aparelho') : 'Avisos de registros adicionados do banco.';
+    [['#micStatus', micTxt, mic], ['#notifStatus', ntTxt, nt]].forEach(([sel, txt, st]) => { const el = $(sel); el.textContent = txt; el.className = st === 'granted' ? 'ok' : st === 'denied' ? 'bad' : ''; });
+    $('#micStatus2').textContent = mic === 'granted' ? 'Permitido' : mic === 'denied' ? 'Bloqueado' : 'Não pedido';
+    $('#notifStatus2').textContent = nt === 'granted' ? 'Permitido' : nt === 'denied' ? 'Bloqueado' : nt === 'unsupported' ? 'Só no app instalado' : 'Não pedido';
+    $('#micStatus2').classList.toggle('ok', mic === 'granted'); $('#notifStatus2').classList.toggle('ok', nt === 'granted');
+    ['#askMic', '#askMic2'].forEach((sel) => { const b = $(sel); b.textContent = mic === 'granted' ? 'Pronto' : 'Permitir'; b.classList.toggle('done', mic === 'granted'); });
+    ['#askNotif', '#askNotif2'].forEach((sel) => { const b = $(sel); b.textContent = nt === 'granted' ? 'Pronto' : 'Permitir'; b.classList.toggle('done', nt === 'granted'); b.disabled = nt === 'unsupported'; });
+  }
+  async function askMic() {
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('sem suporte');
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      permState.mic = 'granted'; S.micOk = true; save();
+      // no iPhone, o reconhecimento de fala pede uma segunda permissão: já pede agora
+      if (SR) { try { const r = new SR(); r.lang = 'pt-BR'; r.onerror = () => {}; r.start(); setTimeout(() => { try { r.abort(); } catch (e) { /* ignora */ } }, 700); } catch (e) { /* ignora */ } }
+    } catch (e) { permState.mic = e && e.name === 'NotAllowedError' ? 'denied' : permState.mic; if (permState.mic !== 'denied') toast('Não foi possível pedir o microfone aqui'); }
+    paintPerms();
+  }
+  async function askNotif() {
+    if (!('Notification' in window)) { toast(isIOS && !standalone ? 'Instale o app na Tela de Início para ativar notificações' : 'Notificações indisponíveis aqui'); return; }
+    try { permState.notif = await Notification.requestPermission(); } catch (e) { /* ignora */ }
+    if (permState.notif === 'granted') notify('Notificações ativadas', 'Você vai ver aqui os registros adicionados do banco.');
+    paintPerms();
+  }
+  async function notify(title, body) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+      const reg = navigator.serviceWorker && await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(() => r(null), 1500))]);
+      if (reg && reg.showNotification) await reg.showNotification(title, { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'jef-' + Date.now() });
+      else new Notification(title, { body, icon: 'icons/icon-192.png' });
+    } catch (e) { /* ignora */ }
+  }
+  $('#askMic').addEventListener('click', askMic); $('#askMic2').addEventListener('click', askMic);
+  $('#askNotif').addEventListener('click', askNotif); $('#askNotif2').addEventListener('click', askNotif);
+  const endPerms = () => { S.permsAsked = true; save(); render(); };
+  $('#permContinue').addEventListener('click', endPerms);
+  $('#permSkip').addEventListener('click', endPerms);
   $('#gateContinue').addEventListener('click', () => { S.gateSkipped = true; forceGate = false; save(); render(); });
   $('#bannerHow').addEventListener('click', () => { forceGate = true; render(); });
   $('#obStart').addEventListener('click', () => {
@@ -468,6 +530,54 @@
     $('#added').prepend(el); paintIcons(el);
   }
 
+  /* ---------- notificações do banco (copiar e colar) ---------- */
+  const seenKey = (r) => P.strip(r.text || '').replace(/\s+/g, ' ') + '|' + r.amount;
+  function processBank(text) {
+    const results = P.parseBankText(text, { customCategories: S.cats }).map((r) => {
+      if (r.type === 'transfer') r.type = 'out';
+      const learned = S.learn[P.strip(r.desc || '')];
+      if (learned && learned.type === r.type && catOptions(r.type).includes(learned.category)) r.category = learned.category;
+      return r;
+    });
+    $('#vTranscript').textContent = ''; $('#added').innerHTML = '';
+    openSheet($('#voiceSheet'));
+    let ok = 0, dup = 0, lastDate = null; const added = [];
+    results.forEach((r) => {
+      if (!r.ok) { failedItem(r); return; }
+      const k = seenKey(r);
+      if (S.seen.includes(k)) { dup++; return; }
+      const t = addTx(Object.assign({}, r, { said: r.text })); S.seen.push(k); ok++; lastDate = t.date; added.push(t); addedItem(t);
+    });
+    S.seen = S.seen.slice(-300); save();
+    if (lastDate && !lastDate.startsWith(month)) month = lastDate.slice(0, 7);
+    render();
+    if (ok) {
+      vStatus(`✓ ${ok === 1 ? '1 registro do banco adicionado' : ok + ' registros do banco adicionados'}${dup ? ` · ${dup} já estava${dup > 1 ? 'm' : ''} registrado${dup > 1 ? 's' : ''}` : ''}`);
+      notify('Registrado no JEF Finanças', added.map((t) => `${t.type === 'in' ? '+' : '−'} ${fmt(t.amount)} · ${t.desc}`).join('\n'));
+    } else if (dup) vStatus('Essa notificação já foi registrada antes.');
+    else vStatus('Não achei um valor (R$) no texto copiado.');
+  }
+  async function addFromBank() {
+    hidePill();
+    let text = '';
+    try { if (navigator.clipboard && navigator.clipboard.readText) text = await navigator.clipboard.readText(); } catch (e) { text = ''; }
+    if (text && /R\$\s*\d|\d+,\d{2}/.test(text)) { processBank(text); return; }
+    $('#pasteArea').value = text || ''; $('#pasteTitle').textContent = 'Colar notificação do banco';
+    $('#pasteHint').innerHTML = 'Copie o texto da notificação ou SMS do banco, toque e segure abaixo, escolha <b>Colar</b> e toque em Adicionar.';
+    $('#pasteImport').textContent = 'Adicionar'; openSheet($('#pasteSheet'));
+  }
+  $('#bankBtn').addEventListener('click', addFromBank);
+  $('#bankBtn2').addEventListener('click', addFromBank);
+  let pillTimer, lastPill = 0;
+  function showPill() {
+    if (!S.onboarded || document.body.classList.contains('has-screen') || Date.now() - lastPill < 60000) return;
+    lastPill = Date.now(); $('#clipPill').classList.add('on');
+    clearTimeout(pillTimer); pillTimer = setTimeout(hidePill, 7000);
+  }
+  function hidePill() { $('#clipPill').classList.remove('on'); }
+  $('#clipPill').addEventListener('click', addFromBank);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(showPill, 400); });
+
   /* ---------- downloads ---------- */
   const loaded = {};
   function loadScript(src) {
@@ -577,10 +687,17 @@
     try { await navigator.clipboard.writeText(txt); toast('Copiado. Abra o app e toque em Colar dados'); }
     catch (e) { $('#pasteArea').value = txt; openSheet($('#pasteSheet')); $('#pasteArea').select(); toast('Selecione tudo e copie'); }
   });
-  $('#btnPasteData').addEventListener('click', () => { $('#pasteArea').value = ''; openSheet($('#pasteSheet')); });
+  $('#btnPasteData').addEventListener('click', () => {
+    $('#pasteArea').value = ''; $('#pasteTitle').textContent = 'Colar dados';
+    $('#pasteHint').innerHTML = 'Toque e segure no campo abaixo, escolha <b>Colar</b> e toque em Importar.';
+    $('#pasteImport').textContent = 'Importar'; openSheet($('#pasteSheet'));
+  });
   $('#pasteImport').addEventListener('click', () => {
-    try { const n = mergeIn($('#pasteArea').value); closeSheet(); toast(`${n} registro${n === 1 ? '' : 's'} importado${n === 1 ? '' : 's'}`); }
-    catch (e) { toast('Não reconheci esses dados'); }
+    const v = $('#pasteArea').value.trim(); if (!v) return;
+    if (v.startsWith('{')) {
+      try { const n = mergeIn(v); closeSheet(); toast(`${n} registro${n === 1 ? '' : 's'} importado${n === 1 ? '' : 's'}`); }
+      catch (e) { toast('Não reconheci esses dados'); }
+    } else { closeSheet(); setTimeout(() => processBank(v), 320); }
   });
   $('#btnExport').addEventListener('click', () => shareOrDownload(new Blob([exportPayload()], { type: 'application/json' }), `jeffinancas-backup-${today()}.json`));
   $('#fileImport').addEventListener('change', (e) => {
@@ -656,5 +773,6 @@
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
   render();
-  window.__jef = { get state() { return S; }, handleSpoken, render, downloadPDF, downloadXLSX };
+  setTimeout(showPill, 1200);
+  window.__jef = { get state() { return S; }, processBank, handleSpoken, render, downloadPDF, downloadXLSX };
 })();

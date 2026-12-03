@@ -26,8 +26,19 @@ Controle financeiro pessoal **por voz**, feito para o iPhone. Fale e ele vai adi
 Várias de uma vez: “saiu 30 no Uber e 45 no iFood”. Datas: “ontem”, “anteontem”, “dia 5”.
 Corrigiu a categoria de um registro? O app **aprende** e usa a mesma categoria da próxima vez.
 
+## Registro automático do banco
+O iPhone não deixa nenhum app ler as notificações de outro app. Então funciona assim:
+- **Copiar e colar:** toque e segure a notificação ou o SMS do banco → Copiar → no JEF, **Adicionar do banco**.
+  Ele lê o valor, se entrou ou saiu, quem mandou ou onde foi a compra, e a data. Não duplica se colar duas vezes.
+- **Quase automático (SMS):** Atalhos → Automação → **Mensagem** contém “R$” → Executar Imediatamente →
+  *Copiar para Área de Transferência* (Mensagem) + *Mostrar Notificação*. Ao receber, abra o JEF e toque em **Adicionar do banco**.
+- **Lembrete diário:** Atalhos → Automação → **Horário do Dia** → *Mostrar Notificação* “Registre seus gastos”.
+
+Entende mensagens como “Pix recebido: R$ 150,00 de João”, “Compra aprovada R$ 45,90 em Padaria”, “Pix enviado R$ 80,00 para Ana”, “Pagamento de boleto R$ 210,35”.
+
 ## Recursos
 - Tudo começa em R$ 0,00 e é calculado **por mês**
+- Pede a permissão de **microfone** e **notificações** logo no início
 - Tutorial na primeira vez (e no botão **?** do topo)
 - **Gráficos**: gastos e entradas por categoria, últimos 6 meses, toque para ver e editar cada registro
 - Categorias próprias (ex.: Igreja, Academia), reconhecidas pela voz
