@@ -1,6 +1,6 @@
 /* JEF Finanças — funciona offline */
-const CACHE = 'jeffinancas-v1';
-const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'parser.js', 'manifest.json', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'jeffinancas-v2';
+const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'parser.js', 'manifest.json', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js', 'vendor/xlsx.mini.min.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

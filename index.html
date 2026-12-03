@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="JEF Finanças">
-  <meta name="theme-color" content="#ECEEEA">
+  <meta name="theme-color" content="#F2F2F0">
   <meta name="format-detection" content="telephone=no">
   <title>JEF Finanças</title>
   <link rel="manifest" href="manifest.json">
@@ -15,119 +15,118 @@
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div class="app">
 
+<!-- BOAS-VINDAS -->
+<section class="onboard" id="onboard">
+  <div class="ob-inner">
+    <div class="ob-logo">J$</div>
+    <h1>Bem-vindo ao<br>JEF Finanças</h1>
+    <p>Antes de começar, conte duas coisas.</p>
+    <label class="ob-field"><span>Seu nome</span><input id="obName" placeholder="Como quer ser chamado" autocomplete="given-name"></label>
+    <label class="ob-field"><span>Quanto você ganha por mês</span>
+      <div class="ob-money"><em>R$</em><input id="obIncome" inputmode="decimal" placeholder="0,00" autocomplete="off"></div>
+    </label>
+    <button class="btn light wide" id="obStart">Começar</button>
+    <small>Seus dados ficam só neste aparelho.</small>
+  </div>
+</section>
+
+<div class="app" id="app">
   <header class="top">
     <div class="hello">
       <div class="avatar" id="avatar">J</div>
       <div class="hello-txt"><span id="greet">Olá,</span><b id="hname">Jeff</b></div>
     </div>
-    <button class="circle" id="btnEye" aria-label="Mostrar ou ocultar valores"></button>
+    <button class="eye" id="btnEye" aria-label="Mostrar ou ocultar valores"></button>
   </header>
 
-  <main id="main">
-
+  <main>
     <!-- INÍCIO -->
     <section class="view active" id="v-home">
       <div class="month" data-month></div>
 
-      <article class="card balance">
-        <div class="chips" id="accChips"></div>
-        <span class="label">Saldo total</span>
-        <div class="big money" id="totalBal">R$ 0,00</div>
-        <div class="actions">
-          <button class="btn dark" data-new="in"><i data-ic="down"></i>Entrada</button>
-          <button class="btn outline" data-new="out"><i data-ic="up"></i>Saída</button>
-          <button class="btn outline icon-only" data-new="transfer" aria-label="Transferência"><i data-ic="swap"></i></button>
-        </div>
-        <button class="fab-lime" data-voice aria-label="Adicionar por voz"><i data-ic="mic"></i></button>
-      </article>
+      <article class="card" id="totalCard"></article>
+      <article class="card dark" id="summaryCard"></article>
 
-      <article class="card lime" id="monthCard"></article>
+      <button class="voice-cta" data-voice>
+        <span class="vc-ic"><i data-ic="mic"></i></span>
+        <span class="vc-txt"><b>Registrar por voz</b><small>“Entrou 200” · “Saiu 50 no mercado”</small></span>
+        <i data-ic="right"></i>
+      </button>
+
       <article class="card" id="spendCard"></article>
       <article class="card" id="recentCard"></article>
     </section>
 
     <!-- EXTRATO -->
     <section class="view" id="v-extrato">
-      <h1 class="title">Extrato</h1>
+      <div class="title-row">
+        <h1 class="title">Extrato</h1>
+        <button class="btn outline sm" id="btnDownload"><i data-ic="download"></i>Baixar</button>
+      </div>
       <div class="month" data-month></div>
-      <label class="search"><i data-ic="search"></i><input id="q" type="search" placeholder="Buscar transação" autocomplete="off"></label>
+      <label class="search"><i data-ic="search"></i><input id="q" type="search" placeholder="Buscar" autocomplete="off"></label>
       <div class="filters" id="filters">
         <button data-f="all" class="on">Todas</button>
         <button data-f="in">Entradas</button>
         <button data-f="out">Saídas</button>
-        <button data-f="transfer">Transferências</button>
       </div>
       <div class="ext-sum" id="extSum"></div>
       <div id="extList"></div>
-    </section>
-
-    <!-- CONTAS -->
-    <section class="view" id="v-contas">
-      <h1 class="title">Contas</h1>
-      <p class="hint">Toque numa conta para renomear, ajustar o saldo inicial ou tornar principal. A conta principal é usada quando você não fala o nome de nenhuma.</p>
-      <div id="accList"></div>
-      <button class="btn outline wide" id="addAcc"><i data-ic="plus"></i>Nova conta</button>
     </section>
 
     <!-- AJUSTES -->
     <section class="view" id="v-ajustes">
       <h1 class="title">Ajustes</h1>
 
+      <article class="card">
+        <label class="field"><span>Seu nome</span><input id="setName" autocomplete="off"></label>
+        <label class="field"><span>Renda mensal (R$)</span><input id="setIncome" inputmode="decimal" autocomplete="off"></label>
+        <p class="hint">A renda mensal já entra no total de cada mês. Fale só as entradas extras.</p>
+      </article>
+
       <article class="card" id="installCard">
-        <h3>📲 Instalar no iPhone</h3>
+        <h3>Instalar no iPhone</h3>
         <ol class="steps">
-          <li>Abra este endereço no <b>Safari</b>.</li>
-          <li>Toque em <b>Compartilhar</b> (quadrado com seta).</li>
-          <li>Escolha <b>Adicionar à Tela de Início</b>.</li>
+          <li>Abra no <b>Safari</b></li>
+          <li>Toque em <b>Compartilhar</b></li>
+          <li><b>Adicionar à Tela de Início</b></li>
         </ol>
       </article>
 
       <article class="card">
-        <label class="field"><span>Seu nome</span><input id="setName" placeholder="Seu nome" autocomplete="off"></label>
-      </article>
-
-      <article class="card">
-        <h3>🎙️ Como falar</h3>
+        <h3>Como falar</h3>
         <ul class="examples">
-          <li>“Gastei 50 reais no mercado”</li>
-          <li>“Recebi 3 mil de salário”</li>
-          <li>“Transferi 200 para a poupança”</li>
-          <li>“Paguei 120 de luz ontem”</li>
-          <li>“Gastei 30 no Uber e 45 no iFood”</li>
-          <li>“Fiz um pix de 80 para a Maria”</li>
-          <li>“Entrou 1.500 no Nubank dia 5”</li>
+          <li>“Entrou 300 de freela”</li>
+          <li>“Saiu 50 no mercado”</li>
+          <li>“Gastei 120 de luz ontem”</li>
+          <li>“Saiu 30 no Uber e 45 no iFood”</li>
+          <li>“Paguei 1.500 de aluguel dia 5”</li>
         </ul>
-        <p class="hint">Fale o nome da conta (“no Nubank”, “da carteira”) para escolher a conta. Dá pra falar várias transações de uma vez.</p>
       </article>
 
       <article class="card">
-        <h3>💾 Backup</h3>
-        <p class="hint">Seus dados ficam só neste aparelho. Faça backup de vez em quando (salve no app Arquivos ou no iCloud).</p>
+        <h3>Backup</h3>
+        <p class="hint">Os dados ficam só neste aparelho. Guarde uma cópia no app Arquivos ou no iCloud.</p>
         <div class="btn-row">
           <button class="btn dark" id="btnExport"><i data-ic="download"></i>Exportar</button>
           <label class="btn outline"><i data-ic="upload"></i>Importar<input type="file" id="fileImport" accept="application/json,.json" hidden></label>
         </div>
-        <button class="btn outline wide" id="btnCsv">Exportar planilha (CSV)</button>
       </article>
 
-      <article class="card">
-        <button class="btn danger wide" id="btnWipe">Apagar todos os dados</button>
-      </article>
-      <p class="version">JEF Finanças · v1.0</p>
+      <button class="btn danger wide" id="btnWipe">Apagar todos os dados</button>
+      <p class="version">JEF Finanças · v2.0</p>
     </section>
   </main>
 
   <nav class="tabbar">
     <button class="tab active" data-view="home"><i data-ic="home"></i><span>Início</span></button>
     <button class="tab" data-view="extrato"><i data-ic="list"></i><span>Extrato</span></button>
-    <button class="mic-tab" data-voice aria-label="Adicionar por voz"><i data-ic="mic"></i></button>
-    <button class="tab" data-view="contas"><i data-ic="wallet"></i><span>Contas</span></button>
+    <button class="mic-tab" data-voice aria-label="Registrar por voz"><i data-ic="mic"></i></button>
     <button class="tab" data-view="ajustes"><i data-ic="gear"></i><span>Ajustes</span></button>
   </nav>
 </div>
@@ -135,65 +134,62 @@
 <div class="overlay" id="overlay"></div>
 
 <!-- VOZ -->
-<div class="sheet" id="voiceSheet" aria-modal="true" role="dialog">
+<div class="sheet" id="voiceSheet" role="dialog" aria-modal="true">
   <div class="grab"></div>
   <div class="sheet-head">
-    <h3>Fale sua transação</h3>
-    <button class="circle sm" data-close aria-label="Fechar"><i data-ic="x"></i></button>
+    <h3>Fale o valor</h3>
+    <button class="x" data-close aria-label="Fechar"><i data-ic="x"></i></button>
   </div>
   <button class="orb" id="orb" aria-label="Falar"><span class="ring"></span><span class="ring r2"></span><i data-ic="mic"></i></button>
-  <p class="v-status" id="vStatus">Toque no microfone e fale</p>
+  <p class="v-status" id="vStatus">Toque e fale</p>
   <p class="v-transcript" id="vTranscript"></p>
+  <div class="v-hints"><span>“Entrou 200”</span><span>“Saiu 50 no mercado”</span></div>
   <form class="v-form" id="vForm" autocomplete="off">
-    <input id="vInput" placeholder="Ou digite / use o 🎤 do teclado" enterkeyhint="send">
-    <button class="circle dark" aria-label="Adicionar"><i data-ic="send"></i></button>
+    <input id="vInput" placeholder="Ou digite aqui" enterkeyhint="send">
+    <button class="send" aria-label="Adicionar"><i data-ic="send"></i></button>
   </form>
   <div class="added" id="added"></div>
   <button class="btn dark wide" data-close>Concluir</button>
 </div>
 
-<!-- EDITAR TRANSAÇÃO -->
-<div class="sheet" id="editSheet" aria-modal="true" role="dialog">
+<!-- EDITAR -->
+<div class="sheet" id="editSheet" role="dialog" aria-modal="true">
   <div class="grab"></div>
   <div class="sheet-head">
     <h3 id="editTitle">Nova transação</h3>
-    <button class="circle sm" data-close aria-label="Fechar"><i data-ic="x"></i></button>
+    <button class="x" data-close aria-label="Fechar"><i data-ic="x"></i></button>
   </div>
   <div class="seg" id="typeSeg">
     <button data-t="in">Entrada</button>
     <button data-t="out">Saída</button>
-    <button data-t="transfer">Transferência</button>
   </div>
   <label class="amount-field"><span>R$</span><input id="fAmount" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
   <label class="field"><span>Descrição</span><input id="fDesc" placeholder="Ex.: Mercado" autocomplete="off"></label>
   <div class="grid2">
-    <label class="field" id="catField"><span>Categoria</span><select id="fCat"></select></label>
+    <label class="field"><span>Categoria</span><select id="fCat"></select></label>
     <label class="field"><span>Data</span><input id="fDate" type="date"></label>
   </div>
-  <div class="grid2">
-    <label class="field"><span id="accLabel">Conta</span><select id="fAcc"></select></label>
-    <label class="field" id="toField"><span>Para</span><select id="fTo"></select></label>
-  </div>
-  <label class="field" id="toNameField"><span>Nome do destino</span><input id="fToName" placeholder="Ex.: João" autocomplete="off"></label>
   <div class="sheet-actions">
     <button class="btn danger" id="fDelete">Excluir</button>
     <button class="btn dark grow" id="fSave">Salvar</button>
   </div>
 </div>
 
-<!-- EDITAR CONTA -->
-<div class="sheet" id="accSheet" aria-modal="true" role="dialog">
+<!-- BAIXAR -->
+<div class="sheet" id="dlSheet" role="dialog" aria-modal="true">
   <div class="grab"></div>
   <div class="sheet-head">
-    <h3 id="accTitle">Conta</h3>
-    <button class="circle sm" data-close aria-label="Fechar"><i data-ic="x"></i></button>
+    <h3>Baixar extrato</h3>
+    <button class="x" data-close aria-label="Fechar"><i data-ic="x"></i></button>
   </div>
-  <label class="field"><span>Nome</span><input id="aName" placeholder="Ex.: Nubank" autocomplete="off"></label>
-  <label class="field"><span>Saldo inicial (R$)</span><input id="aInitial" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
-  <button class="btn outline wide" id="aMain">Tornar conta principal</button>
-  <div class="sheet-actions">
-    <button class="btn danger" id="aDelete">Excluir</button>
-    <button class="btn dark grow" id="aSave">Salvar</button>
+  <span class="mini-label">Período</span>
+  <div class="seg" id="periodSeg">
+    <button data-p="month" class="on" id="periodMonth">Este mês</button>
+    <button data-p="all">Tudo</button>
+  </div>
+  <div class="dl-grid">
+    <button class="dl" id="dlPdf"><span class="dl-badge">PDF</span><b>PDF</b><small>Para ler e imprimir</small></button>
+    <button class="dl" id="dlXlsx"><span class="dl-badge">XLS</span><b>Excel</b><small>Planilha editável</small></button>
   </div>
 </div>
 

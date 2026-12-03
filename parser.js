@@ -365,8 +365,10 @@
     const out = [];
     let prev = null;
     for (const s of segs) {
-      const r = parse(s, opts, prev ? { type: prev.type, date: prev.dateExplicit ? prev.date : undefined } : {});
+      const r = parse(s, opts, prev ? { type: prev.type } : {});
       r.dateExplicit = /\b(hoje|ontem|anteontem|dia\s+\d+)\b/i.test(strip(s));
+      // "gastei 30 no uber ontem e 50 no mercado": sem verbo próprio, herda a data
+      if (prev && !r.typeExplicit && !r.dateExplicit && prev.dateExplicit) { r.date = prev.date; r.dateExplicit = true; }
       if (!r.ok && !r.typeExplicit && out.length) continue; // pedaço sem valor e sem verbo: ignora
       out.push(r);
       prev = r;

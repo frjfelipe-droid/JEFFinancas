@@ -9,32 +9,30 @@ Controle financeiro pessoal **por voz**, feito para o iPhone. Fale e ele vai adi
 2. Toque em **Compartilhar** → **Adicionar à Tela de Início**
 3. Pronto: abre em tela cheia, como um app, e funciona offline.
 
-## O que ele entende
+## Como funciona
+- Na primeira vez, o app pede **seu nome** e **quanto você ganha por mês**.
+- **Total de entradas** = renda mensal + entradas extras do mês.
+- **Resumo do mês**: saídas, sobra e quanto da renda já foi gasto.
+- Tudo é calculado **por mês**: virou o mês, começa do zero (o histórico continua no extrato).
+
+## Falando
 | Você fala | Vira |
 |---|---|
-| gastei 50,90 no mercado | Saída · Mercado · R$ 50,90 |
-| recebi 5 mil de salário | Entrada · Salário · R$ 5.000 |
-| transferi 1000 para a poupança | Transferência Banco → Poupança |
-| fiz um pix de 80 para a Maria | Transferência para Maria (sai do saldo) |
-| paguei 120 de luz ontem | Saída · Contas · data de ontem |
+| entrou 300 de freela | Entrada (+) · Freelance |
+| saiu 50 no mercado | Saída (−) · Mercado |
+| saiu 120 de luz ontem | Saída · Contas · data de ontem |
 | paguei 1.500 de aluguel dia 5 | Saída · Moradia · dia 5 |
-| gastei 30 no uber e 45 no ifood | **duas** saídas de uma vez |
-| entrou 1500 no nubank | Entrada na conta “Nubank” (se existir) |
+| saiu 30 no uber e 45 no ifood | **duas** saídas de uma vez |
 
-Valores por extenso também funcionam (“cinquenta reais e noventa centavos”, “dois mil e quinhentos”).
-Se o microfone do app não funcionar, use o 🎤 do teclado do iPhone no campo de texto: o resultado é o mesmo.
+A renda mensal já conta automaticamente, então fale só as entradas extras.
+Se o microfone do app não funcionar, use o 🎤 do teclado do iPhone no campo de texto.
 
-## Recursos
-- Saldo total e por conta, resumo do mês, gráfico de gastos por categoria
-- Extrato com busca e filtros (entradas, saídas, transferências)
-- Contas personalizáveis com saldo inicial
-- Toque em qualquer transação para editar ou excluir; “Desfazer” logo após adicionar
-- Ocultar valores (ícone do olho)
-- Backup em JSON e exportação para planilha (CSV)
+## Extrato
+Busca, filtros e botão **Baixar**: gera o extrato do mês (ou completo) em **PDF** ou **Excel (.xlsx)**.
 
 ## Privacidade
 Os dados ficam **só no seu iPhone** (armazenamento local do navegador). Nada é enviado para servidor.
 Faça backup de vez em quando em **Ajustes → Exportar**.
 
 ## Arquivos
-`index.html` (telas) · `styles.css` (visual) · `app.js` (lógica) · `parser.js` (entende as frases) · `sw.js` (offline) · `manifest.json` (instalação)
+`index.html` (telas) · `styles.css` (visual) · `app.js` (lógica) · `parser.js` (entende as frases) · `sw.js` (offline) · `vendor/` (geradores de PDF e Excel) · `manifest.json` (instalação)
