@@ -62,3 +62,17 @@ Faça backup de vez em quando em **Ajustes → Exportar**.
 
 ## Arquivos
 `index.html` (telas) · `styles.css` (visual) · `app.js` (lógica) · `parser.js` (entende as frases) · `sw.js` (offline) · `vendor/` (geradores de PDF e Excel) · `manifest.json` (instalação)
+
+---
+
+# Gestão de Equipe (pasta `gestao/`)
+
+Sistema de gestão para **chefes e operadores**, no mesmo visual de painel (cartões brancos, destaque laranja).
+Abra **https://frjfelipe-droid.github.io/JEFFinancas/gestao/**
+
+- **Login por PIN**: cada pessoa toca no próprio nome e digita o PIN de 4 números (5 erros = espera 30s; a tela bloqueia sozinha quando ninguém mexe).
+- **Primeiro acesso**: cria a conta do chefe. O chefe cadastra os operadores em **Equipe**, cada um com o próprio PIN, e pode trocar PIN, desativar ou promover a chefe.
+- **Chefe**: painel com indicadores, produtividade de 7 dias e destaques; **Tarefas** (quadro/lista, prioridade, prazo, responsável, comentários); **Registros** (aprovar ou pedir ajuste); **Serviços**; **Relatórios** (horas por operador e por serviço, exportar CSV, imprimir); **Ajustes** (backup, meta diária, bloqueio).
+- **Operador**: painel próprio, cronômetro de trabalho, minhas tarefas (iniciar/concluir), registrar o que fez, corrigir quando o chefe pede ajuste.
+- **Banco online grátis (vários celulares)**: em **Ajustes › Banco online**, siga os 3 passos (conta no Supabase, rodar `gestao/supabase.sql`, colar URL e chave). Depois envie o **link de conexão** para a equipe: cada celular abre o link uma vez e tudo sincroniza sozinho (funciona sem internet e envia depois).
+- Sem o banco online, os dados ficam só no navegador do aparelho. Em **Ajustes › Dados de exemplo** há uma equipe de teste (PINs 1111 a 4444).
