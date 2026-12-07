@@ -46,6 +46,10 @@ const ICONS = {
   power: '<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>',
   database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>',
   help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+  cloud: '<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>',
+  cloudoff: '<path d="M22.61 16.95A5 5 0 0 0 18 10h-1.26a8 8 0 0 0-7.05-6M5 5a8 8 0 0 0 4 15h9a5 5 0 0 0 1.7-.3"/><line x1="1" y1="1" x2="23" y2="23"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>',
   refresh: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>',
 };
 const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24">${ICONS[n] || ''}</svg>`;
@@ -99,6 +103,7 @@ const emptyDb = () => ({
   users: [], services: [], tasks: [], logs: [], activity: [], timers: {},
 });
 let db = load();
+db.activity.forEach((a, i) => { if (!a.id) a.id = 'a' + a.at.toString(36) + i; });
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
@@ -109,6 +114,7 @@ function load() {
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(db)); }
   catch (e) { toast('Não foi possível salvar: armazenamento cheio', 'err'); }
+  if (typeof cloudDiff === 'function') cloudDiff();
 }
 const userById = (id) => db.users.find((u) => u.id === id);
 const svcById = (id) => db.services.find((s) => s.id === id);
@@ -119,7 +125,7 @@ const activeChefes = () => db.users.filter((u) => u.role === 'chefe' && u.active
 const isOpen = (t) => t.status === 'pendente' || t.status === 'andamento';
 const isLate = (t) => isOpen(t) && t.due && t.due < today();
 function addAct(text, userId = me?.id) {
-  db.activity.unshift({ at: Date.now(), userId, text });
+  db.activity.unshift({ id: uid(), at: Date.now(), userId, text });
   if (db.activity.length > 400) db.activity.length = 400;
 }
 
@@ -139,6 +145,7 @@ const S = {
   menuOpen: false, sideOpen: false,
 };
 let lastActivity = Date.now();
+let renderLater = false;
 
 function restoreSession() {
   try {
@@ -182,7 +189,8 @@ function loginHtml() {
         <div class="field"><label>Repita o PIN</label><input class="input" id="suPin2" type="password" inputmode="numeric" maxlength="4" placeholder="••••"></div>
       </div>
       <div class="pin-msg">${esc(L.msg)}</div>
-      <button class="btn primary block" data-act="setupCreate">${ic('check')} Criar conta de chefe</button>`;
+      <button class="btn primary block" data-act="setupCreate">${ic('check')} Criar conta de chefe</button>
+      <button class="btn block" style="margin-top:10px" data-act="joinOpen">${ic('cloud')} Já tenho uma equipe: conectar este celular</button>`;
   } else if (L.step === 'pick') {
     const users = db.users.filter((u) => u.active).sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role === 'chefe' ? -1 : 1));
     box = `
@@ -195,6 +203,9 @@ function loginHtml() {
             <span class="nm">${esc(u.name)}</span>
             <span class="role-tag ${u.role}">${u.role === 'chefe' ? 'Chefe' : 'Operador'}</span>
           </button>`).join('')}
+      </div>
+      <div style="margin-top:18px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;justify-content:center">
+        ${cloud ? `${ic('cloud')} Conectado ao banco online` : `<button data-act="joinOpen" style="color:var(--accent);font-size:12px">${ic('cloud')} Conectar este aparelho a uma equipe</button>`}
       </div>`;
   } else {
     const u = userById(L.userId);
@@ -271,6 +282,7 @@ function appHtml() {
         <button data-act="help">Ajuda</button>
       </nav>
       <div class="top-actions">
+        ${cloudBadge()}
         <button class="icon-btn" data-act="openSearch" title="Buscar">${ic('search')}</button>
         <button class="icon-btn" data-act="bell" title="Avisos">${ic('bell')}${bell ? `<span class="dot">${bell}</span>` : ''}</button>
         <div class="me">
@@ -761,6 +773,7 @@ function ajustesHtml() {
       </div>
       <button class="btn primary" data-act="saveSettings">${ic('check')} Salvar</button>
     </div>
+    ${cloudCardHtml()}
     <div class="card">
       <div class="card-h"><h3>Cópia de segurança</h3></div>
       <p style="color:var(--muted);font-size:13px;margin-bottom:14px;line-height:1.6">Os dados ficam salvos <b>neste navegador</b>. Exporte uma cópia de vez em quando, e use-a para levar tudo para outro computador.</p>
@@ -801,7 +814,7 @@ function openModal(html, wide = false) {
   const f = bg.querySelector('input:not([type=hidden]):not([type=checkbox]),textarea,select');
   if (f && window.innerWidth > 700) setTimeout(() => f.focus(), 30);
 }
-function closeModal() { const m = $('#modalBg'); if (m) m.remove(); }
+function closeModal() { const m = $('#modalBg'); if (m) m.remove(); if (renderLater) { renderLater = false; render(); } }
 const modalHead = (t) => `<div class="modal-h"><h3>${t}</h3><button class="more" data-act="closeModal">${ic('x')}</button></div>`;
 function ask(text, okLabel = 'Confirmar', danger = false) {
   return new Promise((res) => {
@@ -1227,8 +1240,8 @@ const A = {
   exportJson() { download(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }), `backup_gestao_${today()}.json`); },
   importJson() { $('#importFile').click(); },
   async wipeAll() {
-    if (!(await ask('Apagar <b>todos</b> os dados (equipe, tarefas, registros)? Isso não pode ser desfeito. Exporte um backup antes.', 'Apagar tudo', true))) return;
-    db = emptyDb(); save(); localStorage.removeItem(SKEY); me = null; S.login = { step: 'setup', userId: null, pin: '', msg: '' }; render();
+    if (!(await ask(`Apagar <b>todos</b> os dados (equipe, tarefas, registros)?${cloud ? ' Isso apaga também no banco online, <b>em todos os celulares</b>.' : ''} Isso não pode ser desfeito. Exporte um backup antes.`, 'Apagar tudo', true))) return;
+    db = emptyDb(); save(); if (cloud) { await cloudPush(); disconnectCloud(); } localStorage.removeItem(SKEY); me = null; S.login = { step: 'setup', userId: null, pin: '', msg: '' }; render();
   },
 };
 
@@ -1418,6 +1431,301 @@ async function seedDemo() {
   save(); render(); toast('Dados de exemplo adicionados');
 }
 
+
+/* ============================== BANCO ONLINE (Supabase) ==============================
+   Cada item (pessoa, tarefa, registro…) vira uma linha no banco. Ao salvar, o app compara
+   com a última versão conhecida e envia só o que mudou. A cada poucos segundos busca o que
+   os outros celulares mudaram. Sem internet, guarda as mudanças e envia depois. */
+const CKEY = 'gestao.cloud', SHKEY = 'gestao.shadow', PKEY = 'gestao.pending';
+const COLL = { user: 'users', service: 'services', task: 'tasks', log: 'logs', act: 'activity' };
+const SQL_URL = 'supabase.sql';
+const jget = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+let cloud = jget(CKEY, null);            // { u: url, k: chave, w: código da equipe, since }
+let shadow = jget(SHKEY, {});            // chave -> JSON da última versão sincronizada
+let pending = jget(PKEY, {});            // chave -> linha esperando envio
+let pushing = false, pulling = false, pushTimer = null;
+S.cloud = cloud ? 'sync' : 'off';
+S.cloudErr = '';
+
+function persistCloud() {
+  try {
+    if (cloud) localStorage.setItem(CKEY, JSON.stringify(cloud)); else localStorage.removeItem(CKEY);
+    localStorage.setItem(SHKEY, JSON.stringify(shadow));
+    localStorage.setItem(PKEY, JSON.stringify(pending));
+  } catch (e) { console.error(e); }
+}
+function toRecords(d) {
+  const m = new Map();
+  for (const [kind, coll] of Object.entries(COLL)) (d[coll] || []).forEach((x) => { if (x && x.id) m.set(kind + ':' + x.id, { kind, id: x.id, data: x }); });
+  m.set('setting:main', { kind: 'setting', id: 'main', data: d.settings });
+  Object.entries(d.timers || {}).forEach(([id, t]) => m.set('timer:' + id, { kind: 'timer', id, data: t }));
+  return m;
+}
+function cloudDiff() {
+  if (!cloud) return;
+  const recs = toRecords(db);
+  let n = 0;
+  for (const [k, r] of recs) {
+    const j = JSON.stringify(r.data);
+    if (shadow[k] !== j) { pending[k] = { kind: r.kind, id: r.id, data: r.data, deleted: false }; shadow[k] = j; n++; }
+  }
+  for (const k of Object.keys(shadow)) {
+    if (!recs.has(k)) { const i = k.indexOf(':'); pending[k] = { kind: k.slice(0, i), id: k.slice(i + 1), data: null, deleted: true }; delete shadow[k]; n++; }
+  }
+  if (n) { persistCloud(); schedulePush(); }
+}
+function schedulePush(ms = 400) { clearTimeout(pushTimer); pushTimer = setTimeout(cloudPush, ms); }
+async function rpc(fn, body, cfg = cloud) {
+  const headers = { 'Content-Type': 'application/json', apikey: cfg.k };
+  if (!cfg.k.startsWith('sb_')) headers.Authorization = 'Bearer ' + cfg.k;
+  const r = await fetch(cfg.u + '/rest/v1/rpc/' + fn, { method: 'POST', headers, body: JSON.stringify(body) });
+  const txt = await r.text();
+  if (!r.ok) {
+    let msg = txt; try { const j = JSON.parse(txt); msg = j.message || j.msg || j.error || txt; } catch (e) { /* texto */ }
+    const err = new Error(String(msg).slice(0, 200)); err.status = r.status; throw err;
+  }
+  return txt ? JSON.parse(txt) : null;
+}
+function setCloud(st, err = '') {
+  const changed = S.cloud !== st || S.cloudErr !== err;
+  S.cloud = st; S.cloudErr = err;
+  if (changed) { const el = $('#cloudBadge'); if (el) el.outerHTML = cloudBadge(); }
+}
+async function cloudPush() {
+  if (!cloud || pushing) return;
+  const keys = Object.keys(pending);
+  if (!keys.length) return;
+  pushing = true; setCloud('sync');
+  try {
+    for (let i = 0; i < keys.length; i += 300) {
+      const part = keys.slice(i, i + 300);
+      const sent = part.map((k) => pending[k]);
+      await rpc('gestao_push', { p_ws: cloud.w, p_rows: sent });
+      part.forEach((k, j) => { if (pending[k] === sent[j]) delete pending[k]; });
+      persistCloud();
+    }
+    setCloud('ok');
+  } catch (e) {
+    setCloud(navigator.onLine === false ? 'offline' : 'err', e.message);
+  } finally {
+    pushing = false;
+    if (Object.keys(pending).length && S.cloud === 'ok') schedulePush(50);
+  }
+}
+function applyRecord(row) {
+  const { kind, id, data, deleted } = row;
+  if (COLL[kind]) {
+    const name = COLL[kind];
+    const arr = db[name] = db[name] || [];
+    const i = arr.findIndex((x) => x.id === id);
+    if (deleted) { if (i >= 0) arr.splice(i, 1); } else if (i >= 0) arr[i] = data; else arr.push(data);
+  } else if (kind === 'setting') {
+    if (!deleted && data) db.settings = Object.assign(emptyDb().settings, data);
+  } else if (kind === 'timer') {
+    if (deleted || !data) delete db.timers[id]; else db.timers[id] = data;
+  }
+}
+function applyRows(rows) {
+  let changed = false;
+  for (const row of rows) {
+    const k = row.kind + ':' + row.id;
+    if (pending[k]) continue; // mudança local ainda não enviada vence
+    if (row.deleted) {
+      if (k in shadow) { applyRecord(row); delete shadow[k]; changed = true; }
+    } else {
+      const j = JSON.stringify(row.data);
+      if (shadow[k] !== j) { applyRecord(row); shadow[k] = j; changed = true; }
+    }
+  }
+  if (changed) {
+    db.tasks.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    db.activity.sort((a, b) => b.at - a.at);
+  }
+  return changed;
+}
+async function cloudPull() {
+  if (!cloud || pulling) return;
+  pulling = true;
+  if (S.cloud !== 'ok') setCloud('sync');
+  try {
+    // volta 60s para não perder gravações que terminaram fora de ordem
+    const since = cloud.since ? new Date(new Date(cloud.since).getTime() - 60000).toISOString() : '1970-01-01T00:00:00Z';
+    const rows = await rpc('gestao_pull', { p_ws: cloud.w, p_since: since }) || [];
+    let max = cloud.since;
+    rows.forEach((r) => { if (!max || r.updated_at > max) max = r.updated_at; });
+    cloud.since = max;
+    const changed = applyRows(rows);
+    if (changed) {
+      try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* cheio */ }
+      afterRemoteChange();
+    }
+    persistCloud();
+    setCloud(Object.keys(pending).length ? 'sync' : 'ok');
+    if (Object.keys(pending).length) schedulePush(50);
+  } catch (e) {
+    setCloud(navigator.onLine === false ? 'offline' : 'err', e.message);
+  } finally { pulling = false; }
+}
+function afterRemoteChange() {
+  if (me) { me = userById(me.id); if (!me || !me.active) { logout(); toast('Seu acesso foi alterado pelo chefe', 'err'); return; } }
+  const a = document.activeElement;
+  const typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('#root');
+  if ($('#modalBg') || typing) renderLater = true; else render();
+}
+const newWorkspace = () => { const b = new Uint8Array(24); crypto.getRandomValues(b); return [...b].map((x) => x.toString(16).padStart(2, '0')).join(''); };
+function normUrl(u) {
+  u = (u || '').trim().replace(/\/+$/, '').replace(/\/rest\/v1$/, '');
+  if (u && !/^https?:\/\//.test(u)) u = 'https://' + u;
+  return u;
+}
+const b64e = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64d = (s) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+const joinCode = () => cloud ? b64e(JSON.stringify({ u: cloud.u, k: cloud.k, w: cloud.w, n: db.settings.company })) : '';
+const joinLink = () => location.origin + location.pathname + '#conectar=' + joinCode();
+function parseJoin(text) {
+  text = (text || '').trim();
+  const m = text.match(/conectar=([A-Za-z0-9_-]+)/);
+  const code = m ? m[1] : text;
+  try { const o = JSON.parse(b64d(code)); if (o.u && o.k && o.w) return o; } catch (e) { /* inválido */ }
+  return null;
+}
+function friendlyErr(e) {
+  const m = String(e && e.message || e);
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Sem conexão com o banco. Confira o endereço (URL) e a internet.';
+  if (e && e.status === 404 || /gestao_pull|gestao_push|function|schema cache/i.test(m)) return 'O banco ainda não foi preparado. Rode o código SQL no Supabase (passo 2).';
+  if (e && (e.status === 401 || e.status === 403) || /api key|apikey|JWT/i.test(m)) return 'Chave inválida. Copie a chave "anon" ou "publishable" do projeto.';
+  return m;
+}
+async function connectCloud(url, key) {
+  const cfg = { u: normUrl(url), k: (key || '').trim(), w: newWorkspace(), since: null };
+  if (!/^https?:\/\/[^/]+$/.test(cfg.u)) throw new Error('Endereço inválido. Ex.: https://abcdxyz.supabase.co');
+  if (!cfg.k) throw new Error('Cole a chave do projeto.');
+  await rpc('gestao_pull', { p_ws: cfg.w, p_since: new Date().toISOString() }, cfg); // testa
+  cloud = cfg; shadow = {}; pending = {};
+  cloudDiff();                // marca tudo para envio
+  await cloudPush();
+  if (S.cloud === 'err') throw new Error(S.cloudErr);
+  await cloudPull();
+}
+async function joinCloud(o) {
+  const cfg = { u: normUrl(o.u), k: o.k, w: o.w, since: null };
+  const rows = await rpc('gestao_pull', { p_ws: cfg.w, p_since: '1970-01-01T00:00:00Z' }, cfg);
+  if (!rows || !rows.some((r) => r.kind === 'user' && !r.deleted)) throw new Error('Nenhuma equipe encontrada com este código.');
+  db = emptyDb(); cloud = cfg; shadow = {}; pending = {};
+  let max = null; rows.forEach((r) => { if (!max || r.updated_at > max) max = r.updated_at; });
+  cloud.since = max;
+  applyRows(rows);
+  localStorage.setItem(KEY, JSON.stringify(db));
+  persistCloud();
+  me = null; localStorage.removeItem(SKEY);
+  S.login = { step: 'pick', userId: null, pin: '', msg: '' };
+  setCloud('ok');
+  render();
+}
+function disconnectCloud() {
+  cloud = null; shadow = {}; pending = {}; persistCloud(); setCloud('off');
+}
+function cloudBadge() {
+  const map = {
+    off: ['cloudoff', '#8A90A2', 'Só neste aparelho'],
+    ok: ['cloud', '#2DBE4E', 'Sincronizado'],
+    sync: ['refresh', '#19A7D6', 'Sincronizando…'],
+    offline: ['cloudoff', '#E8A317', 'Sem internet: as mudanças serão enviadas depois'],
+    err: ['alert', '#F2522E', 'Erro no banco online: ' + S.cloudErr],
+  };
+  const [i, c, t] = map[S.cloud] || map.off;
+  return `<button class="icon-btn" id="cloudBadge" data-act="cloudInfo" title="${esc(t)}" style="color:${c}">${ic(i)}</button>`;
+}
+function cloudCardHtml() {
+  if (cloud) {
+    const link = joinLink();
+    return `<div class="card">
+      <div class="card-h"><h3>Banco online · vários celulares</h3><span class="chip ${S.cloud === 'ok' ? 'aprovado' : S.cloud === 'err' ? 'ajustar' : 'enviado'}">${{ ok: 'Conectado', sync: 'Sincronizando', offline: 'Sem internet', err: 'Erro' }[S.cloud] || 'Conectado'}</span></div>
+      ${S.cloud === 'err' ? `<div class="log-body"><div class="note" style="margin:0 0 12px">${esc(friendlyErr({ message: S.cloudErr }))}</div></div>` : ''}
+      <p style="color:var(--muted);font-size:13px;line-height:1.6;margin-bottom:12px">Para usar em outro celular ou computador, abra este <b>link de conexão</b> nele (uma vez só). Depois cada pessoa entra com o próprio PIN.</p>
+      <div style="display:flex;gap:8px;margin-bottom:12px"><input class="input" id="joinLinkInp" readonly value="${esc(link)}"><button class="btn" data-act="copyJoin">${ic('copy')} Copiar</button></div>
+      <div class="toolbar">
+        ${navigator.share ? `<button class="btn primary" data-act="shareJoin">${ic('share')} Enviar link</button>` : ''}
+        <button class="btn" data-act="syncNow">${ic('refresh')} Sincronizar agora</button>
+        <button class="btn danger" data-act="cloudDisconnect">${ic('cloudoff')} Desconectar este aparelho</button>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin-top:12px;line-height:1.5">⚠️ Quem tiver o link pode ver os dados da equipe: envie só para a sua equipe.</p>
+    </div>`;
+  }
+  return `<div class="card">
+    <div class="card-h"><h3>Banco online · vários celulares</h3><span class="chip inativo">Desligado</span></div>
+    <p style="color:var(--muted);font-size:13px;line-height:1.6;margin-bottom:12px">Hoje os dados ficam só neste aparelho. Ligue o banco online <b>gratuito</b> (Supabase) para todos usarem ao mesmo tempo, cada um no seu celular.</p>
+    <ol style="font-size:13px;line-height:1.9;padding-left:18px;margin-bottom:14px;color:#4A5063">
+      <li>Crie uma conta grátis em <a href="https://supabase.com/dashboard/sign-up" target="_blank" rel="noopener" style="color:var(--accent)">supabase.com</a> e clique em <b>New project</b>.</li>
+      <li>No projeto, abra <b>SQL Editor</b>, cole o código e clique em <b>Run</b>. <button class="btn sm" data-act="copySql">${ic('copy')} Copiar código SQL</button></li>
+      <li>Em <b>Project Settings › API</b> (ou <b>Connect</b>), copie a <b>Project URL</b> e a chave <b>anon</b> / <b>publishable</b>, e cole abaixo.</li>
+    </ol>
+    <div class="field"><label>Project URL</label><input class="input" id="cuUrl" placeholder="https://abcdxyz.supabase.co"></div>
+    <div class="field"><label>Chave anon / publishable</label><input class="input" id="cuKey" placeholder="eyJhbGciOi… ou sb_publishable_…"></div>
+    <div class="pin-msg" id="cuMsg" style="text-align:left"></div>
+    <button class="btn primary" data-act="cloudConnect">${ic('cloud')} Conectar e enviar os dados</button>
+  </div>`;
+}
+function joinModal(prefill = '') {
+  openModal(`${modalHead('Conectar este aparelho')}
+    <p style="color:var(--muted);font-size:13px;line-height:1.6;margin-bottom:12px">Cole o <b>link de conexão</b> que o chefe enviou (ele fica em Ajustes › Banco online).</p>
+    <textarea class="input" id="joinText" placeholder="https://…#conectar=…">${esc(prefill)}</textarea>
+    <div class="pin-msg" id="joinMsg" style="text-align:left;margin-top:8px"></div>
+    <div class="modal-f"><button class="btn" data-act="closeModal">Cancelar</button><button class="btn primary" data-act="joinGo">${ic('cloud')} Conectar</button></div>`);
+}
+async function handleJoinHash() {
+  const m = location.hash.match(/conectar=([A-Za-z0-9_-]+)/);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  const o = parseJoin(m[1]);
+  if (!o) { toast('Link de conexão inválido', 'err'); return; }
+  if (cloud && cloud.w === o.w) { toast('Este aparelho já está conectado a esta equipe'); return; }
+  const hasData = db.users.length > 0;
+  if (!(await ask(`Conectar este aparelho à equipe <b>${esc(o.n || '')}</b>?${hasData ? '<br><br>Os dados que estão só neste aparelho serão <b>substituídos</b> pelos da equipe.' : ''}`, 'Conectar', hasData))) return;
+  try { await joinCloud(o); toast('Aparelho conectado! Escolha o seu nome e digite o seu PIN.'); }
+  catch (e) { toast(friendlyErr(e), 'err'); }
+}
+Object.assign(A, {
+  cloudInfo() { if (me && me.role === 'chefe') { S.view = 'ajustes'; render(); } else toast(S.cloud === 'off' ? 'Os dados estão só neste aparelho' : S.cloud === 'ok' ? 'Sincronizado com a equipe' : S.cloud === 'err' ? friendlyErr({ message: S.cloudErr }) : 'Sincronizando…', S.cloud === 'err' ? 'err' : ''); },
+  async cloudConnect(el) {
+    const msg = $('#cuMsg');
+    el.disabled = true; msg.textContent = 'Conectando…'; msg.style.color = 'var(--muted)';
+    try { await connectCloud(val('cuUrl'), val('cuKey')); render(); toast('Banco online conectado! Envie o link para a equipe.'); }
+    catch (e) { cloud = null; persistCloud(); setCloud('off'); msg.style.color = ''; msg.textContent = friendlyErr(e); el.disabled = false; }
+  },
+  async copySql() {
+    try { const sql = await (await fetch(SQL_URL)).text(); await copyText(sql); toast('Código SQL copiado. Cole no SQL Editor do Supabase.'); }
+    catch (e) { toast('Abra o arquivo supabase.sql para copiar', 'err'); }
+  },
+  async copyJoin() { await copyText(joinLink()); toast('Link copiado'); },
+  async shareJoin() { try { await navigator.share({ title: db.settings.company, text: 'Link para conectar o seu celular à equipe:', url: joinLink() }); } catch (e) { /* cancelou */ } },
+  async syncNow() { cloudDiff(); await cloudPush(); await cloudPull(); render(); toast(S.cloud === 'ok' ? 'Tudo sincronizado' : friendlyErr({ message: S.cloudErr }), S.cloud === 'ok' ? '' : 'err'); },
+  async cloudDisconnect() {
+    if (!(await ask('Desconectar este aparelho do banco online? Os dados continuam no banco e neste aparelho, mas param de sincronizar.', 'Desconectar', true))) return;
+    disconnectCloud(); render();
+  },
+  joinOpen() { joinModal(); },
+  async joinGo(el) {
+    const o = parseJoin(val('joinText'));
+    const msg = $('#joinMsg');
+    if (!o) { msg.textContent = 'Link inválido. Copie o link inteiro.'; return; }
+    if (db.users.length && !(cloud && cloud.w === o.w)) {
+      if (!confirm('Os dados que estão só neste aparelho serão substituídos pelos da equipe. Continuar?')) return;
+    }
+    el.disabled = true; msg.style.color = 'var(--muted)'; msg.textContent = 'Conectando…';
+    try { await joinCloud(o); closeModal(); toast('Aparelho conectado! Escolha o seu nome e digite o seu PIN.'); }
+    catch (e) { msg.style.color = ''; msg.textContent = friendlyErr(e); el.disabled = false; }
+  },
+});
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); }
+  catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+}
+setInterval(() => { if (cloud && document.visibilityState === 'visible') { cloudPull(); if (Object.keys(pending).length) cloudPush(); } }, 8000);
+document.addEventListener('visibilitychange', () => { if (cloud && document.visibilityState === 'visible') cloudPull(); });
+window.addEventListener('online', () => { if (cloud) { cloudPush(); cloudPull(); } });
+window.addEventListener('hashchange', handleJoinHash);
+
 /* ============================== EVENTOS ============================== */
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
@@ -1472,3 +1780,5 @@ window.addEventListener('storage', (e) => {
 
 restoreSession();
 render();
+if (cloud) cloudPull().then(() => { cloudDiff(); });
+handleJoinHash();
