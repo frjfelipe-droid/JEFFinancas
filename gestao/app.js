@@ -328,6 +328,24 @@ const logo = () => `<div class="logo">${ic('scissors')}</div>`;
 const themeBtn = () => `<button class="icon-btn" data-act="toggleTheme" title="Mudar tema">${ic(getTheme() === 'dark' ? 'sun' : 'moon')}</button>`;
 
 /* ---------- LOGIN ---------- */
+function keypadHtml(lockKey) {
+  const L = S.login;
+  const lock = S.attempts[lockKey];
+  const locked = lock && lock.until > Date.now();
+  return `<div class="pin-dots" id="pinDots">${[0, 1, 2, 3].map((i) => `<i class="${i < L.pin.length ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="pin-msg" id="pinMsg">${locked ? `Muitas tentativas. Aguarde ${Math.ceil((lock.until - Date.now()) / 1000)}s` : esc(L.msg)}</div>
+      <div class="keypad">
+        ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-act="pinKey" data-k="${n}">${n}</button>`).join('')}
+        <button data-act="pinKey" data-k="del" title="Apagar">${ic('backspace')}</button>
+        <button data-act="pinKey" data-k="0">0</button>
+        <button class="k-ok" data-act="pinKey" data-k="ok" title="Entrar">${ic('arrow')}</button>
+      </div>`;
+}
+const loginHead = (title, sub, extra = '') => `<div class="pin-head">
+        <button class="back" data-act="loginBack" title="Voltar">${ic('back')}</button>
+        ${extra}<div><b style="font-size:16px;font-weight:600">${title}</b><br><small style="color:var(--muted)">${sub}</small></div>
+      </div>`;
+const maskEmail = (e) => String(e || '').replace(/^(.{1,2})[^@]*(@.*)$/, '$1***$2');
 function loginHtml() {
   const L = S.login;
   let body = '';
@@ -340,33 +358,39 @@ function loginHtml() {
         <button class="role-btn op" data-act="pickRole" data-r="operador"><span class="ri">${ic('scissors')}</span><span><b>Operador</b><small>Barbeiro: registrar atendimentos</small></span>${ic('arrow')}</button>
       </div>`;
   } else if (L.step === 'code') {
-    const lock = S.attempts[L.role];
-    const locked = lock && lock.until > Date.now();
-    body = `
-      <div class="pin-head">
-        <button class="back" data-act="loginBack" title="Voltar">${ic('back')}</button>
-        <div><b style="font-size:16px;font-weight:600">${L.role === 'chefe' ? 'Entrar como chefe' : 'Entrar como operador'}</b><br><small style="color:var(--muted)">Digite a senha de 4 números</small></div>
-      </div>
+    body = `${loginHead(L.role === 'chefe' ? 'Entrar como chefe' : 'Entrar como operador', L.role === 'chefe' ? 'Digite a senha dos chefes' : 'Digite a senha da equipe')}
       ${L.role === 'operador' && !withinHours() ? `<div class="closed-note">${ic('clock')} Fora do horário: o sistema dos barbeiros funciona ${hoursText()}.</div>` : ''}
-      <div class="pin-dots" id="pinDots">${[0, 1, 2, 3].map((i) => `<i class="${i < L.pin.length ? 'on' : ''}"></i>`).join('')}</div>
-      <div class="pin-msg" id="pinMsg">${locked ? `Muitas tentativas. Aguarde ${Math.ceil((lock.until - Date.now()) / 1000)}s` : esc(L.msg)}</div>
-      <div class="keypad">
-        ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-act="pinKey" data-k="${n}">${n}</button>`).join('')}
-        <button data-act="pinKey" data-k="del" title="Apagar">${ic('backspace')}</button>
-        <button data-act="pinKey" data-k="0">0</button>
-        <button class="k-ok" data-act="pinKey" data-k="ok" title="Entrar">${ic('arrow')}</button>
+      ${keypadHtml(L.role)}`;
+  } else if (L.step === 'pin') {
+    const u = userById(L.userId);
+    body = `${loginHead(`Olá, ${esc(firstName(u))}`, 'Digite o seu PIN pessoal', avatar(u))}
+      ${keypadHtml(L.userId)}
+      <div style="text-align:center;margin-top:14px"><button class="link-btn" data-act="forgotPin">${ic('key')} Esqueci meu PIN</button></div>`;
+  } else if (L.step === 'signup' || L.step === 'setpin') {
+    const u = L.step === 'setpin' ? userById(L.userId) : null;
+    const title = !u ? 'Criar meu perfil' : L.temp ? 'Crie um PIN novo' : 'Primeiro acesso';
+    const sub = !u ? 'Preencha os seus dados' : L.temp ? 'Você entrou com o PIN provisório' : `Olá, ${esc(firstName(u))}! Crie o seu PIN`;
+    body = `${loginHead(title, sub, u ? avatar(u) : '')}
+      <div class="login-form">
+        ${!u ? `<div class="field"><label>Seu nome</label><input class="input" id="suName" autocomplete="name" placeholder="Ex.: João Silva"></div>
+        <div class="field"><label>O que você faz</label><input class="input" id="suCargo" placeholder="Ex.: Barbeiro, Manicure"></div>` : ''}
+        ${!L.temp ? `<div class="field"><label>Seu e-mail (para recuperar o PIN)</label><input class="input" id="suEmail" type="email" inputmode="email" autocomplete="email" placeholder="voce@gmail.com" value="${esc(u?.email || '')}"></div>` : ''}
+        <div class="grid2">
+          <div class="field"><label>Novo PIN (4 números)</label><input class="input" id="suPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></div>
+          <div class="field"><label>Repita o PIN</label><input class="input" id="suPin2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></div>
+        </div>
+        <div class="pin-msg" id="suMsg" style="margin:0 0 10px">${esc(L.msg)}</div>
+        <button class="btn primary block lg" data-act="signupSave">${ic('check')} ${!u ? 'Criar perfil e entrar' : 'Salvar PIN e entrar'}</button>
       </div>`;
   } else {
     const list = (L.role === 'chefe' ? activeChefes() : operators()).sort((a, b) => a.name.localeCompare(b.name));
-    body = `
-      <div class="pin-head">
-        <button class="back" data-act="loginBack" title="Voltar">${ic('back')}</button>
-        <div><b style="font-size:16px;font-weight:600">Quem é você?</b><br><small style="color:var(--muted)">Toque no seu nome</small></div>
-      </div>
+    const op = L.role === 'operador';
+    body = `${loginHead('Quem é você?', op ? 'Toque no seu nome ou crie o seu perfil' : 'Toque no seu nome')}
       <div class="user-grid">
-        ${list.map((u) => `<button class="user-card" data-act="pickUser" data-id="${u.id}">${avatar(u, 'lg')}<span class="nm">${esc(u.name)}</span></button>`).join('')}
+        ${list.map((u) => `<button class="user-card" data-act="pickUser" data-id="${u.id}">${avatar(u, 'lg')}<span class="nm">${esc(u.name)}</span>${op && !u.pinHash ? '<span class="chip andamento plain" style="font-size:10px;padding:2px 8px">1º acesso</span>' : ''}</button>`).join('')}
       </div>
-      ${L.role === 'operador' ? '<p class="sub" style="text-align:center;margin:14px 0 0;font-size:12px">Ao entrar, a sua <b>entrada</b> no ponto é registrada.</p>' : ''}`;
+      ${op ? `<button class="btn block" data-act="signupOpen" style="margin-top:14px">${ic('userplus')} Sou novo: criar meu perfil</button>
+      <p class="sub" style="text-align:center;margin:12px 0 0;font-size:12px">Ao entrar, a sua <b>entrada</b> no ponto é registrada.</p>` : ''}`;
   }
   return `
   <div class="login-wrap">
@@ -601,7 +625,7 @@ function dashboardHtml() {
     <div class="toolbar"><button class="btn" data-act="newUser">${ic('userplus')} Convidar barbeiro</button><button class="btn primary" data-act="manualAtend">${ic('plus')} Lançar atendimento</button></div></div>
   ${!operators(true).length ? `<div class="card" style="margin-bottom:18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
       <div class="stat-ic" style="background:var(--accent-soft);color:var(--accent);width:46px;height:46px;border-radius:14px;display:grid;place-items:center">${ic('users')}</div>
-      <div style="flex:1;min-width:200px"><b>Convide os seus barbeiros</b><br><small style="color:var(--muted)">Eles entram como Operador com a senha ${esc(db.settings.opCode)} e escolhem o próprio nome.</small></div>
+      <div style="flex:1;min-width:200px"><b>Convide os seus barbeiros</b><br><small style="color:var(--muted)">Eles entram como Operador com a senha ${esc(db.settings.opCode)}, criam o próprio perfil e um PIN pessoal.</small></div>
       <button class="btn" data-act="seedDemo">${ic('database')} Dados de exemplo</button>
       <button class="btn primary" data-act="newUser">${ic('userplus')} Convidar barbeiro</button>
     </div>` : ''}
@@ -827,14 +851,14 @@ function equipeHtml() {
   const q = S.teamFilter.q.trim().toLowerCase(); const t = today();
   const list = operators(true).filter((u) => !q || (u.name + ' ' + (u.cargo || '')).toLowerCase().includes(q)).sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name));
   return `
-  <div class="page-title"><div><h1>Equipe</h1><p>Barbeiros entram como <b>Operador</b> com a senha <b>${esc(db.settings.opCode)}</b> e escolhem o nome</p></div>
+  <div class="page-title"><div><h1>Equipe</h1><p>Senha da equipe: <b>${esc(db.settings.opCode)}</b> · cada barbeiro entra com o próprio <b>PIN</b></p></div>
     <div class="toolbar"><button class="btn primary" data-act="newUser">${ic('userplus')} Convidar barbeiro</button></div></div>
   <div class="card filters"><div class="toolbar"><div class="search">${ic('search')}<input class="input" id="teamQ" data-in="teamQ" placeholder="Buscar barbeiro…" value="${esc(S.teamFilter.q)}"></div></div></div>
   <div class="team-grid">
     ${list.map((u) => {
       const n = atendOf(u.id, t, t).length, m = atendOf(u.id, monthStart(), t).length, sh = openShift(u.id);
       return `<div class="card member ${u.active ? '' : 'off'}">
-        <div class="member-top">${avatar(u, 'lg')}<div style="flex:1;min-width:0"><b>${esc(u.name)}</b><small>${esc(u.cargo || 'Barbeiro')}</small></div>
+        <div class="member-top">${avatar(u, 'lg')}<div style="flex:1;min-width:0"><b>${esc(u.name)}</b><small>${esc(u.cargo || 'Barbeiro')}${u.email ? ' · ' + esc(u.email) : ''}</small>${u.pinHash ? '' : '<small style="color:var(--accent)">Ainda não criou o PIN</small>'}</div>
           ${!u.active ? '<span class="chip inativo">Inativo</span>' : sh ? `<span class="chip aprovado">${isOnline(u) ? 'Online' : 'Trabalhando'}</span>` : ''}</div>
         <div class="member-stats"><div><strong>${n}/${metaDia(u)}</strong><small>hoje</small></div><div><strong>${m}</strong><small>no mês</small></div><div><strong>${fmtHours(shiftsMin(dayShifts(u.id, t)))}</strong><small>ponto hoje</small></div></div>
         <div class="member-foot">
@@ -974,6 +998,7 @@ function ajustesHtml() {
     ${themeCard}
     ${notifCard}
     ${cloudCardHtml()}
+    ${emailCardHtml()}
     <div class="card">
       <div class="card-h"><h3>Cópia de segurança e dados</h3></div>
       <p style="color:var(--muted);font-size:13px;margin-bottom:14px;line-height:1.6">${cloud ? 'Os dados estão no banco online.' : 'Os dados ficam <b>neste aparelho</b>.'} Exporte uma cópia de vez em quando. Os dados de exemplo criam 4 barbeiros com atendimentos e ponto.</p>
@@ -1070,13 +1095,17 @@ function userForm(u) {
   u = u || { name: '', cargo: 'Barbeiro', color: COLORS[db.users.length % COLORS.length], active: true };
   openModal(`${modalHead(isNew ? 'Convidar barbeiro' : 'Editar barbeiro')}
     <div class="field"><label>Nome</label><input class="input" id="uName" value="${esc(u.name)}" placeholder="Nome do barbeiro"></div>
-    <div class="field"><label>Função</label><input class="input" id="uCargo" value="${esc(u.cargo || '')}" placeholder="Ex.: Barbeiro"></div>
+    <div class="grid2">
+      <div class="field"><label>Função</label><input class="input" id="uCargo" value="${esc(u.cargo || '')}" placeholder="Ex.: Barbeiro"></div>
+      <div class="field"><label>E-mail</label><input class="input" id="uEmail" type="email" inputmode="email" value="${esc(u.email || '')}" placeholder="opcional"></div>
+    </div>
     <div class="grid2">
       <div class="field"><label>Meta/dia (vazio = ${db.settings.metaDia})</label><input class="input" id="uMetaDia" type="number" min="1" inputmode="numeric" value="${esc(u.metaDia || '')}"></div>
       <div class="field"><label>Meta/mês (vazio = ${db.settings.metaMes})</label><input class="input" id="uMetaMes" type="number" min="1" inputmode="numeric" value="${esc(u.metaMes || '')}"></div>
     </div>
     <div class="field"><label>Cor</label>${colorPicker(u.color)}</div>
-    ${!isNew ? `<label class="check"><input type="checkbox" id="uActive" ${u.active ? 'checked' : ''}> Ativo (aparece na lista para entrar)</label>` : ''}
+    ${!isNew ? `<label class="check"><input type="checkbox" id="uActive" ${u.active ? 'checked' : ''}> Ativo (aparece na lista para entrar)</label>
+    <div class="detail-row" style="margin-top:6px"><span>PIN pessoal</span><span>${u.pinHash ? `criado · <button class="link-btn" data-act="resetUserPin" data-id="${u.id}">Redefinir</button>` : 'ainda não criado'}</span></div>` : ''}
     <div class="modal-f">
       ${!isNew ? `<button class="btn danger" data-act="delUser" data-id="${u.id}" style="margin-right:auto">${ic('trash')} Excluir</button>` : ''}
       <button class="btn" data-act="closeModal">Cancelar</button>
@@ -1085,7 +1114,7 @@ function userForm(u) {
 }
 function inviteText(u) {
   const link = cloud ? joinLink() : location.origin + location.pathname;
-  return `Olá, ${firstName(u)}! Você foi cadastrado(a) na ${db.settings.company} ✂️\n\n1) Abra o link: ${link}\n2) Toque em Entrar › Operador\n3) Senha: ${db.settings.opCode}\n4) Toque no seu nome.\n\nDica: adicione à Tela de Início para usar como app.`;
+  return `Olá, ${firstName(u)}! Você foi cadastrado(a) na ${db.settings.company} ✂️\n\n1) Abra o link: ${link}\n2) Toque em Entrar › Operador\n3) Senha: ${db.settings.opCode}\n4) Toque no seu nome (ou em "Sou novo"), cadastre o seu e-mail e crie o seu PIN pessoal.\n\nDica: adicione à Tela de Início para usar como app.`;
 }
 function inviteModal(u) {
   const txt = inviteText(u);
@@ -1143,9 +1172,10 @@ function composeNotifForm() {
 /* ---------- Tutorial ---------- */
 const TUTORIAL = {
   operador: [
-    ['scissors', '#F2522E', 'Bem-vindo!', 'Aqui você registra cada atendimento em segundos. Ao entrar, a sua <b>entrada no ponto</b> já é registrada.'],
+    ['scissors', '#F2522E', 'Bem-vindo!', 'Aqui você registra cada atendimento em segundos. Para entrar: <b>Operador</b>, a senha da equipe, o seu nome e o seu <b>PIN pessoal</b>. A <b>entrada no ponto</b> já é registrada.'],
     ['scissors', '#7C5CFC', '1. Terminou? Toque no serviço', 'Na tela <b>Atender</b>, toque no que você fez: Apenas corte, Corte + barba, Apenas barba, Sobrancelha…'],
     ['dollar', '#16A5D8', '2. Pergunte o pagamento', 'Pergunte ao cliente: <b>PIX, débito, crédito ou espécie?</b> Toque na opção e depois em <b>Finalizar serviço</b>. Pronto, conta +1.'],
+    ['key', '#7C5CFC', 'Esqueceu o PIN?', 'Na tela do PIN, toque em <b>Esqueci meu PIN</b>. Enviamos para o seu e-mail o usuário e um PIN provisório; ao entrar com ele, você cria um novo.'],
     ['undo', '#E3A008', 'Errou? Desfaça', 'Logo depois aparece <b>Desfazer</b>. Você também pode apagar no histórico em até 10 minutos.'],
     ['target', '#22B455', 'Acompanhe a sua meta', 'Na tela inicial você vê quantos atendimentos fez hoje e no mês, e quanto falta para a meta.'],
     ['power', '#E84393', 'Fim do dia', `Toque em <b>Encerrar expediente</b> ao ir embora. Se esquecer, o sistema encerra sozinho às ${esc(db.settings.closeTime)}. Ele funciona ${hoursText()}.`],
@@ -1153,7 +1183,8 @@ const TUTORIAL = {
   ],
   chefe: [
     ['shield', '#F2522E', 'Bem-vindo, chefe!', 'O <b>Início</b> mostra os atendimentos do dia, quem está trabalhando, a meta de cada barbeiro e o faturamento.'],
-    ['userplus', '#7C5CFC', 'Convide os barbeiros', `Em <b>Equipe › Convidar barbeiro</b>, cadastre o nome e envie o convite pelo WhatsApp. Eles entram como <b>Operador</b> com a senha <b>${esc(db.settings.opCode)}</b>.`],
+    ['userplus', '#7C5CFC', 'Convide os barbeiros', `Em <b>Equipe › Convidar barbeiro</b>, cadastre o nome e envie o convite pelo WhatsApp. Eles entram como <b>Operador</b> com a senha <b>${esc(db.settings.opCode)}</b> e criam o próprio <b>PIN</b>. Quem é novo também pode tocar em <b>Sou novo</b> e criar o perfil sozinho.`],
+    ['key', '#E3A008', 'Esqueci meu PIN', 'Configure o envio de e-mail em <b>Ajustes › E-mail</b> para o barbeiro receber um PIN provisório. Você também pode <b>Redefinir</b> o PIN em Equipe › Editar.'],
     ['cloud', '#16A5D8', 'Banco online', 'Em <b>Ajustes › Banco online</b>, conecte uma vez para que todos os celulares vejam os mesmos dados.'],
     ['scissors', '#22B455', 'Atendimentos e pagamentos', 'Em <b>Atividade › Atendimentos</b> você vê tudo: barbeiro, serviço, PIX/cartão/espécie, data e hora. Também pode lançar um esquecido.'],
     ['clock', '#E84393', 'Ponto', 'A entrada é registrada quando o barbeiro entra, e a saída quando ele encerra (ou sozinha às 23:59). Você pode corrigir horários.'],
@@ -1179,16 +1210,150 @@ function tutorial(step = 0) {
     </div></div>`);
 }
 
+/* ---------- E-mail (EmailJS) ---------- */
+const EMAIL_TPL = `Assunto: Seu acesso à {{barbearia}}
+
+Olá, {{to_name}}!
+
+Usuário: {{usuario}}
+PIN provisório: {{pin}} (vale 24 horas)
+
+Para entrar: abra {{link}}, toque em Entrar › Operador, digite a senha da equipe, toque no seu nome e use o PIN provisório. Depois crie um PIN novo.`;
+const emailCfg = () => db.settings.emailjs || {};
+const emailReady = () => { const e = emailCfg(); return !!(e.service && e.template && e.key); };
+async function sendEmail(params, cfg = emailCfg()) {
+  const r = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ service_id: cfg.service, template_id: cfg.template, user_id: cfg.key, template_params: params }),
+  });
+  if (!r.ok) throw new Error((await r.text().catch(() => '')) || 'erro ' + r.status);
+}
+function emailCardHtml() {
+  const e = emailCfg();
+  return `<div class="card">
+    <div class="card-h"><h3>E-mail · Esqueci meu PIN</h3>${emailReady() ? '<span class="chip aprovado">Configurado</span>' : '<span class="chip ajustar">Não configurado</span>'}</div>
+    <p style="color:var(--muted);font-size:13px;line-height:1.6;margin-bottom:12px">Envia ao barbeiro o usuário e um PIN provisório. Grátis com <b>EmailJS</b> (200 e-mails/mês).</p>
+    <details class="howto" style="margin-bottom:14px"><summary style="cursor:pointer;font-weight:500;font-size:13px">Como configurar (5 minutos)</summary>
+      <ol style="font-size:13px;line-height:1.7;color:var(--text2);padding-left:18px;margin:10px 0">
+        <li>Crie uma conta grátis em <b>emailjs.com</b>.</li>
+        <li><b>Email Services › Add New Service › Gmail</b>, conecte o Gmail da barbearia e copie o <b>Service ID</b>.</li>
+        <li><b>Email Templates › Create New Template</b>. Em <b>To Email</b> coloque <code>{{to_email}}</code>. Cole o texto abaixo (assunto e mensagem), salve e copie o <b>Template ID</b>.</li>
+        <li><b>Account › General</b>: copie a <b>Public Key</b>.</li>
+        <li>Cole os 3 códigos aqui, salve e envie um teste.</li>
+      </ol>
+      <textarea class="input" id="emTpl" readonly rows="7" style="font-size:12px;min-height:150px">${esc(EMAIL_TPL)}</textarea>
+      <button class="btn sm" style="margin-top:8px" data-act="copyEmailTpl">${ic('copy')} Copiar texto</button>
+    </details>
+    <div class="grid3">
+      <div class="field"><label>Service ID</label><input class="input" id="emService" value="${esc(e.service || '')}" placeholder="service_..."></div>
+      <div class="field"><label>Template ID</label><input class="input" id="emTemplate" value="${esc(e.template || '')}" placeholder="template_..."></div>
+      <div class="field"><label>Public Key</label><input class="input" id="emKey" value="${esc(e.key || '')}"></div>
+    </div>
+    <div class="toolbar"><button class="btn primary" data-act="saveEmail">${ic('check')} Salvar</button>
+      <input class="input" id="emTest" type="email" placeholder="e-mail para teste" style="flex:1;min-width:160px"><button class="btn" data-act="testEmail">${ic('send')} Testar</button></div>
+  </div>`;
+}
+
 /* ============================== AÇÕES ============================== */
 const A = {
   /* login */
   pickRole(el) { S.login = { step: 'code', role: el.dataset.r, pin: '', msg: '', busy: false }; render(); },
-  loginBack() { S.login = { step: S.login.step === 'pick' ? 'home' : 'home', role: '', pin: '', msg: '' }; render(); },
+  loginBack() {
+    const L = S.login;
+    if (['pin', 'signup', 'setpin'].includes(L.step) && L.ok) S.login = { step: 'pick', role: L.role, pin: '', msg: '', ok: true };
+    else S.login = { step: 'home', role: '', pin: '', msg: '' };
+    render();
+  },
+  signupOpen() { if (!S.login.ok) return; S.login = { step: 'signup', role: 'operador', pin: '', msg: '', ok: true }; render(); },
+  async signupSave() {
+    const L = S.login; if (!L.ok || L.busy) return;
+    const fail = (m) => { L.msg = m; const e = $('#suMsg'); if (e) e.textContent = m; };
+    let u = L.step === 'setpin' ? userById(L.userId) : null;
+    if (L.step === 'setpin' && !u) return fail('Perfil não encontrado.');
+    const name = val('suName'), cargo = val('suCargo');
+    const email = L.temp ? (u.email || '') : val('suEmail').toLowerCase();
+    const pin = val('suPin'), pin2 = val('suPin2');
+    if (!u) {
+      if (name.length < 2) return fail('Digite o seu nome.');
+      if (operators(true).some((x) => x.name.trim().toLowerCase() === name.toLowerCase())) return fail('Já existe alguém com esse nome. Toque em Voltar e escolha o seu nome, ou use o nome completo.');
+    }
+    if (!L.temp) {
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail('Digite um e-mail válido.');
+      if (db.users.some((x) => x !== u && (x.email || '').toLowerCase() === email)) return fail('Esse e-mail já está em outro perfil.');
+    }
+    if (!validPin(pin)) return fail('O PIN precisa ter 4 números.');
+    if (pin !== pin2) return fail('Os PINs não são iguais.');
+    if (pin === String(db.settings.opCode)) return fail('Escolha um PIN diferente da senha da equipe.');
+    if (!withinHours()) return fail(`Fora do horário. O sistema funciona ${hoursText()}.`);
+    L.busy = true;
+    if (!u) {
+      u = { id: uid(), name, cargo: cargo || 'Barbeiro', role: 'operador', color: COLORS[db.users.length % COLORS.length], active: true, createdAt: Date.now(), selfCreated: true };
+      db.users.push(u);
+      addAct('criou o próprio perfil', u.id);
+      notify('chefe', `${name} criou um perfil`, `${u.cargo} · ${email}`, 'team', 'new_' + u.id, u.id);
+    }
+    else if (!L.temp && !u.pinHash) notify('chefe', `${u.name} criou o PIN pessoal`, email, 'team', 'pin_' + u.id + '_' + Date.now().toString(36), u.id);
+    u.email = email;
+    u.pinHash = await hashPin(pin, u.id);
+    delete u.tempHash; delete u.tempUntil;
+    L.busy = false;
+    save(); loginAs(u);
+  },
+  forgotPin() {
+    const u = userById(S.login.userId); if (!u) return;
+    const can = u.email && emailReady();
+    openModal(`${modalHead('Esqueci meu PIN')}
+      <p style="line-height:1.6;color:var(--text2)">${!u.email ? 'Você ainda não cadastrou um e-mail. Peça ao chefe para <b>redefinir o seu PIN</b> em Equipe.'
+        : !can ? 'O envio de e-mail ainda não foi configurado pelo chefe. Peça a ele para <b>redefinir o seu PIN</b> em Equipe.'
+        : `Vamos enviar para <b>${esc(maskEmail(u.email))}</b> o seu usuário e um <b>PIN provisório</b> (vale 24 horas). Entre com ele e crie um PIN novo.`}</p>
+      <div class="modal-f"><button class="btn" data-act="closeModal">${can ? 'Cancelar' : 'Entendi'}</button>${can ? `<button class="btn primary" id="resetGo" data-act="sendReset" data-id="${u.id}">${ic('send')} Enviar e-mail</button>` : ''}</div>`);
+  },
+  async sendReset(el) {
+    const u = userById(el.dataset.id); if (!u || !u.email) return;
+    el.disabled = true; el.innerHTML = `${ic('refresh')} Enviando…`;
+    const n = new Uint16Array(1); crypto.getRandomValues(n);
+    const temp = String(n[0] % 10000).padStart(4, '0');
+    try {
+      await sendEmail({ to_email: u.email, to_name: firstName(u), usuario: u.name, pin: temp, barbearia: db.settings.company, link: location.origin + location.pathname });
+      u.tempHash = await hashPin(temp, u.id); u.tempUntil = Date.now() + 86400000;
+      notify('chefe', `${u.name} pediu um PIN provisório`, 'Enviado para o e-mail cadastrado', 'team', null, u.id);
+      save(); closeModal();
+      S.login.msg = ''; S.login.pin = ''; render();
+      toast(`E-mail enviado para ${maskEmail(u.email)}. Confira também o spam.`, '', '', 7000);
+    } catch (e) {
+      el.disabled = false; el.innerHTML = `${ic('send')} Tentar de novo`;
+      toast('Não foi possível enviar o e-mail. Peça ao chefe para redefinir o PIN.', 'err', '', 6000);
+    }
+  },
+  async resetUserPin(el) {
+    const u = userById(el.dataset.id); if (!u) return;
+    if (!(await ask(`Redefinir o PIN de <b>${esc(u.name)}</b>? No próximo acesso, ele(a) cria um PIN novo.`, 'Redefinir', true))) return;
+    delete u.pinHash; delete u.tempHash; delete u.tempUntil; delete S.attempts[u.id];
+    notify(u.id, 'Seu PIN foi redefinido', 'No próximo acesso, crie um PIN novo.', 'team');
+    addAct(`redefiniu o PIN de ${firstName(u)}`); save(); render(); toast('PIN redefinido');
+  },
+  saveEmail() {
+    db.settings.emailjs = { service: val('emService'), template: val('emTemplate'), key: val('emKey') };
+    save(); render(); toast(emailReady() ? 'E-mail configurado' : 'Salvo (faltam códigos)');
+  },
+  async testEmail(el) {
+    const to = val('emTest');
+    const cfg = { service: val('emService'), template: val('emTemplate'), key: val('emKey') };
+    if (!cfg.service || !cfg.template || !cfg.key) return toast('Preencha os 3 códigos', 'err');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return toast('Digite um e-mail para o teste', 'err');
+    el.disabled = true;
+    try { await sendEmail({ to_email: to, to_name: firstName(me), usuario: me.name, pin: '0000', barbearia: db.settings.company, link: location.origin + location.pathname }, cfg); toast('E-mail de teste enviado'); }
+    catch (e) { toast('Falhou: ' + String(e.message).slice(0, 120), 'err', '', 7000); }
+    el.disabled = false;
+  },
+  copyEmailTpl() { copyText(EMAIL_TPL).then(() => toast('Texto copiado')); },
   pinKey(el) { pinInput(el.dataset.k); },
   pickUser(el) {
     const u = userById(el.dataset.id); if (!u || !S.login.ok) return;
-    if (u.role === 'operador' && !withinHours()) { toast(`O sistema funciona ${hoursText()}`, 'err'); return; }
-    loginAs(u);
+    if (u.role === 'chefe') { loginAs(u); return; }
+    if (!withinHours()) { toast(`O sistema funciona ${hoursText()}`, 'err'); return; }
+    S.login = { step: u.pinHash ? 'pin' : 'setpin', role: 'operador', userId: u.id, pin: '', msg: '', ok: true, temp: false };
+    render();
   },
 
   /* navegação e aparência */
@@ -1384,7 +1549,9 @@ const A = {
     let u = userById(el.dataset.id);
     const isNew = !u;
     if (isNew && operators(true).some((x) => x.name.toLowerCase() === name.toLowerCase())) return toast('Já existe um barbeiro com esse nome', 'err');
-    const data = { name, cargo: val('uCargo') || 'Barbeiro', color: val('uColor') || COLORS[0], metaDia: parseInt(val('uMetaDia'), 10) || null, metaMes: parseInt(val('uMetaMes'), 10) || null };
+    const email = val('uEmail').toLowerCase();
+    if (email && db.users.some((x) => x !== u && (x.email || '').toLowerCase() === email)) return toast('Esse e-mail já está em outro perfil', 'err');
+    const data = { name, email, cargo: val('uCargo') || 'Barbeiro', color: val('uColor') || COLORS[0], metaDia: parseInt(val('uMetaDia'), 10) || null, metaMes: parseInt(val('uMetaMes'), 10) || null };
     if (u) { Object.assign(u, data); const ch = $('#uActive'); if (ch) u.active = ch.checked; addAct(`atualizou o cadastro de ${firstName(u)}`); }
     else { u = Object.assign({ id: uid(), role: 'operador', active: true, createdAt: Date.now() }, data); db.users.push(u); addAct(`cadastrou ${firstName(u)}`); notify(u.id, `Bem-vindo(a) à ${db.settings.company}!`, 'Toque no serviço ao terminar cada atendimento e escolha a forma de pagamento.', 'team'); }
     if (!u.active) { const s = openShift(u.id); if (s) endShift(s, 'chefe'); }
@@ -1513,8 +1680,9 @@ function csv(rows, name) {
 /* ---------- Senha / sessão ---------- */
 async function pinInput(k) {
   const L = S.login;
-  if (L.step !== 'code' || L.busy) return;
-  const lock = S.attempts[L.role];
+  if ((L.step !== 'code' && L.step !== 'pin') || L.busy) return;
+  const key = L.step === 'code' ? L.role : L.userId;
+  const lock = S.attempts[key];
   if (lock && lock.until > Date.now()) { render(); return; }
   if (k === 'del') L.pin = L.pin.slice(0, -1);
   else if (/^\d$/.test(k) && L.pin.length < 4) L.pin += k;
@@ -1523,21 +1691,32 @@ async function pinInput(k) {
   updatePinDots();
   if (L.pin.length < 4) { if (k === 'ok') { L.msg = 'Digite os 4 números'; updatePinDots(); } return; }
   L.busy = true;
-  let ok;
-  if (L.role === 'chefe') ok = (await codeHash(L.pin)) === (db.settings.chefeHash || (await codeHash(DEFAULT_CHEFE_CODE)));
+  let ok, temp = false;
+  if (L.step === 'pin') {
+    const u = userById(L.userId);
+    const h = u ? await hashPin(L.pin, u.id) : '';
+    ok = !!u && h === u.pinHash;
+    if (!ok && u && u.tempHash && u.tempUntil > Date.now() && h === u.tempHash) { ok = true; temp = true; }
+  } else if (L.role === 'chefe') ok = (await codeHash(L.pin)) === (db.settings.chefeHash || (await codeHash(DEFAULT_CHEFE_CODE)));
   else ok = L.pin === String(db.settings.opCode || DEFAULT_OP_CODE);
   L.busy = false;
   if (!ok) {
-    const a = S.attempts[L.role] = S.attempts[L.role] || { count: 0, until: 0 };
+    const a = S.attempts[key] = S.attempts[key] || { count: 0, until: 0 };
     a.count++;
     if (a.count >= 5) { a.until = Date.now() + 30000; a.count = 0; L.msg = ''; }
-    else L.msg = `Senha incorreta. ${5 - a.count} tentativa(s) restante(s).`;
+    else L.msg = `${L.step === 'pin' ? 'PIN incorreto' : 'Senha incorreta'}. ${5 - a.count} tentativa(s) restante(s).`;
     L.pin = ''; render();
     $('#pinDots')?.classList.add('shake');
     if (navigator.vibrate) navigator.vibrate(120);
     return;
   }
-  delete S.attempts[L.role];
+  delete S.attempts[key];
+  if (L.step === 'pin') {
+    const u = userById(L.userId);
+    if (!withinHours()) { L.pin = ''; L.msg = `Fora do horário. O sistema funciona ${hoursText()}.`; render(); return; }
+    if (temp) { S.login = { step: 'setpin', role: 'operador', userId: u.id, pin: '', msg: '', ok: true, temp: true }; render(); return; }
+    loginAs(u); return;
+  }
   L.ok = true;
   if (L.role === 'chefe') {
     let list = activeChefes();
@@ -1551,7 +1730,7 @@ async function pinInput(k) {
     L.step = 'pick'; L.pin = ''; render(); return;
   }
   if (!withinHours()) { L.pin = ''; L.msg = `Fora do horário. O sistema funciona ${hoursText()}.`; render(); return; }
-  if (!operators().length) { L.pin = ''; L.msg = cloud ? 'Nenhum barbeiro cadastrado. Peça ao chefe para convidar você.' : 'Nenhum barbeiro aqui. Abra o link de convite que o chefe enviou.'; render(); return; }
+  if (!operators().length && !cloud) { L.pin = ''; L.msg = 'Abra primeiro o link de convite que o chefe enviou.'; render(); return; }
   L.step = 'pick'; L.pin = ''; render();
 }
 function updatePinDots() {
@@ -1934,12 +2113,13 @@ document.addEventListener('change', (e) => { const el = e.target.closest('[data-
 document.addEventListener('input', (e) => { const el = e.target.closest('[data-in]'); if (el && I[el.dataset.in]) I[el.dataset.in](el); });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && $('#modalBg')) { closeModal(); return; }
-  if (!me && S.login.step === 'code' && !$('#modalBg')) {
+  if (!me && (S.login.step === 'code' || S.login.step === 'pin') && !$('#modalBg')) {
     if (/^\d$/.test(e.key)) pinInput(e.key);
     else if (e.key === 'Backspace') pinInput('del');
     else if (e.key === 'Enter') pinInput('ok');
     else if (e.key === 'Escape') A.loginBack();
   }
+  if (e.key === 'Enter' && !me && /^su/.test(e.target.id || '')) A.signupSave();
   if (e.key === 'Enter' && e.target.id === 'cText') { const b = $('[data-act="addComment"]'); if (b) A.addComment(b); }
 });
 ['mousemove', 'keydown', 'click', 'touchstart', 'scroll'].forEach((ev) => document.addEventListener(ev, () => {
@@ -1978,8 +2158,8 @@ setInterval(() => {
       const mins = db.settings.lockMinutes || 0;
       if (mins && now - lastActivity > mins * 60000) { logout(); S.login = { step: 'code', role: 'chefe', pin: '', msg: 'Tela bloqueada por inatividade' }; render(); }
     }
-  } else if (S.login.step === 'code') {
-    const lock = S.attempts[S.login.role];
+  } else if (S.login.step === 'code' || S.login.step === 'pin') {
+    const lock = S.attempts[S.login.step === 'code' ? S.login.role : S.login.userId];
     if (lock && lock.until) { const m = $('#pinMsg'); if (lock.until > now) { if (m) m.textContent = `Muitas tentativas. Aguarde ${Math.ceil((lock.until - now) / 1000)}s`; } else { lock.until = 0; if (m) m.textContent = ''; } }
   }
 }, 1000);

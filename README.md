@@ -70,7 +70,8 @@ Faça backup de vez em quando em **Ajustes → Exportar**.
 Sistema para **chefe e barbeiros**, com menu lateral recolhível, tema **claro ou escuro** e animações.
 Abra **https://frjfelipe-droid.github.io/JEFFinancas/gestao/**
 
-- **Entrar**: uma tela só, depois **Chefe** ou **Operador**. Senha única dos chefes: **9245**. Senha única dos operadores (barbeiros): **5678**. O barbeiro toca no próprio nome. Não há criação de conta na tela inicial; as senhas podem ser trocadas em **Ajustes › Senhas de acesso**.
+- **Entrar**: uma tela só, depois **Chefe** ou **Operador**. Senha única dos chefes: **9245**. Senha da equipe (operadores): **5678**; depois o barbeiro toca no próprio nome e digita o seu **PIN pessoal**. Quem é novo toca em **Sou novo** e cadastra nome, o que faz, e-mail e PIN. As senhas podem ser trocadas em **Ajustes › Senhas de acesso**.
+- **Esqueci meu PIN**: envia para o e-mail cadastrado o usuário e um PIN provisório (24 h); ao entrar com ele, o barbeiro cria um PIN novo. Requer configurar o **EmailJS** (grátis) em **Ajustes › E-mail**. O chefe também pode **Redefinir** o PIN em Equipe › Editar.
 - **Atendimento**: o barbeiro toca no serviço (Apenas corte · Corte + barba · Apenas barba · Sobrancelha · Corte + barba + sobrancelha), escolhe o pagamento (**PIX, débito, crédito ou espécie**) e toca em **Finalizar serviço**. Fica salvo com data, hora e forma de pagamento. Tocou errado? **Desfazer**.
 - **Ponto automático**: ao entrar, a **entrada** é registrada. **Encerrar expediente** ao sair; se esquecer, o sistema encerra sozinho no horário de fechar (padrão **09:00 às 23:59**).
 - **Metas**: por dia e por mês (padrão para todos ou individual).

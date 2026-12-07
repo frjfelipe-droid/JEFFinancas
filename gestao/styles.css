@@ -538,3 +538,13 @@ textarea.input { resize: vertical; min-height: 84px; }
   body { background: #fff; }
   .card { box-shadow: none; border: 1px solid #ddd; }
 }
+
+/* Cadastro do barbeiro na tela de entrada */
+.login-form { animation: fadeUp .35s var(--ease) both; }
+.login-form .field { margin-bottom: 12px; }
+.pin-head .avatar { flex-shrink: 0; }
+.user-card .chip { margin-top: 2px; }
+details.howto summary { list-style: none; }
+details.howto summary::before { content: '▸ '; color: var(--accent); }
+details.howto[open] summary::before { content: '▾ '; }
+details.howto code { background: var(--soft); padding: 1px 6px; border-radius: 6px; font-size: 12px; }
