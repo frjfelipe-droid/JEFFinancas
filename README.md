@@ -67,14 +67,16 @@ Faça backup de vez em quando em **Ajustes → Exportar**.
 
 # Gestão de Barbearia (pasta `gestao/`)
 
-Sistema para **chefe e barbeiros**, no visual de painel (cartões brancos, destaque laranja).
+Sistema para **chefe e barbeiros**, com menu lateral recolhível, tema **claro ou escuro** e animações.
 Abra **https://frjfelipe-droid.github.io/JEFFinancas/gestao/**
 
-- **Login por PIN**: cada pessoa toca no próprio nome e digita o PIN de 4 números.
-- **Barbeiro, atendimento em 1 toque**: a primeira tela tem botões grandes (Apenas corte · Corte + barba · Apenas barba · Sobrancelha · Corte + barba + sobrancelha). Um toque registra o serviço com data e hora. Tocou errado? **Desfazer** (ou apagar na lista em até 10 min).
-- **Ponto automático**: ao entrar, a **entrada** é registrada. O barbeiro toca em **Encerrar expediente** ao sair; se esquecer, o sistema encerra sozinho no horário de fechar.
-- **Horário**: o sistema dos barbeiros só funciona das **09:00 às 23:59** (ajustável em Ajustes). Fora disso não entra, e às 23:59 todos são desconectados.
-- **Metas**: meta de atendimentos por dia e por mês (padrão para todos ou individual por barbeiro).
-- **Chefe**: painel com atendimentos do dia, quem está trabalhando, meta de cada barbeiro e faturamento; **Atendimentos** (filtros, Excel); **Ponto** (entrada, saída, horas, correção); **Serviços** (preço, ícone, ordem dos botões); **Tarefas**; **Relatórios** por barbeiro e por serviço.
-- **Banco online grátis (Supabase)**: em **Ajustes › Banco online**, conecte uma vez e envie o **link de conexão** para os celulares da equipe.
-- Em **Ajustes › Dados de exemplo** há uma equipe de teste (PINs 1111 a 4444).
+- **Entrar**: uma tela só, depois **Chefe** ou **Operador**. Senha única dos chefes: **9245**. Senha única dos operadores (barbeiros): **5678**. O barbeiro toca no próprio nome. Não há criação de conta na tela inicial; as senhas podem ser trocadas em **Ajustes › Senhas de acesso**.
+- **Atendimento**: o barbeiro toca no serviço (Apenas corte · Corte + barba · Apenas barba · Sobrancelha · Corte + barba + sobrancelha), escolhe o pagamento (**PIX, débito, crédito ou espécie**) e toca em **Finalizar serviço**. Fica salvo com data, hora e forma de pagamento. Tocou errado? **Desfazer**.
+- **Ponto automático**: ao entrar, a **entrada** é registrada. **Encerrar expediente** ao sair; se esquecer, o sistema encerra sozinho no horário de fechar (padrão **09:00 às 23:59**).
+- **Metas**: por dia e por mês (padrão para todos ou individual).
+- **Chefe**: Início com atendimentos, quem está trabalhando, metas, faturamento e pagamentos; Atendimentos, Ponto e Relatórios (por barbeiro, serviço e pagamento, com Excel); Equipe (**convidar** pelo WhatsApp ou **excluir** barbeiros); Serviços; Tarefas.
+- **Avisos**: o chefe recebe entradas, saídas, metas batidas e tarefas concluídas; os barbeiros recebem recados do chefe e tarefas. Com **Ativar notificações**, chegam como notificação do celular (no iPhone, adicione à Tela de Início antes).
+- **Tutorial** para operador e para chefe, mostrado no primeiro acesso e no menu.
+- **Instalar como app**: no celular, "Adicionar à Tela de Início".
+- **Banco online grátis (Supabase)**: em **Ajustes › Banco online**, conecte uma vez; o link vai junto no convite dos barbeiros.
+- Em **Ajustes › Exemplo** há uma equipe de teste com atendimentos e ponto.
