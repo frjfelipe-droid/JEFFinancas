@@ -65,14 +65,16 @@ Faça backup de vez em quando em **Ajustes → Exportar**.
 
 ---
 
-# Gestão de Equipe (pasta `gestao/`)
+# Gestão de Barbearia (pasta `gestao/`)
 
-Sistema de gestão para **chefes e operadores**, no mesmo visual de painel (cartões brancos, destaque laranja).
+Sistema para **chefe e barbeiros**, no visual de painel (cartões brancos, destaque laranja).
 Abra **https://frjfelipe-droid.github.io/JEFFinancas/gestao/**
 
-- **Login por PIN**: cada pessoa toca no próprio nome e digita o PIN de 4 números (5 erros = espera 30s; a tela bloqueia sozinha quando ninguém mexe).
-- **Primeiro acesso**: cria a conta do chefe. O chefe cadastra os operadores em **Equipe**, cada um com o próprio PIN, e pode trocar PIN, desativar ou promover a chefe.
-- **Chefe**: painel com indicadores, produtividade de 7 dias e destaques; **Tarefas** (quadro/lista, prioridade, prazo, responsável, comentários); **Registros** (aprovar ou pedir ajuste); **Serviços**; **Relatórios** (horas por operador e por serviço, exportar CSV, imprimir); **Ajustes** (backup, meta diária, bloqueio).
-- **Operador**: painel próprio, cronômetro de trabalho, minhas tarefas (iniciar/concluir), registrar o que fez, corrigir quando o chefe pede ajuste.
-- **Banco online grátis (vários celulares)**: em **Ajustes › Banco online**, siga os 3 passos (conta no Supabase, rodar `gestao/supabase.sql`, colar URL e chave). Depois envie o **link de conexão** para a equipe: cada celular abre o link uma vez e tudo sincroniza sozinho (funciona sem internet e envia depois).
-- Sem o banco online, os dados ficam só no navegador do aparelho. Em **Ajustes › Dados de exemplo** há uma equipe de teste (PINs 1111 a 4444).
+- **Login por PIN**: cada pessoa toca no próprio nome e digita o PIN de 4 números.
+- **Barbeiro, atendimento em 1 toque**: a primeira tela tem botões grandes (Apenas corte · Corte + barba · Apenas barba · Sobrancelha · Corte + barba + sobrancelha). Um toque registra o serviço com data e hora. Tocou errado? **Desfazer** (ou apagar na lista em até 10 min).
+- **Ponto automático**: ao entrar, a **entrada** é registrada. O barbeiro toca em **Encerrar expediente** ao sair; se esquecer, o sistema encerra sozinho no horário de fechar.
+- **Horário**: o sistema dos barbeiros só funciona das **09:00 às 23:59** (ajustável em Ajustes). Fora disso não entra, e às 23:59 todos são desconectados.
+- **Metas**: meta de atendimentos por dia e por mês (padrão para todos ou individual por barbeiro).
+- **Chefe**: painel com atendimentos do dia, quem está trabalhando, meta de cada barbeiro e faturamento; **Atendimentos** (filtros, Excel); **Ponto** (entrada, saída, horas, correção); **Serviços** (preço, ícone, ordem dos botões); **Tarefas**; **Relatórios** por barbeiro e por serviço.
+- **Banco online grátis (Supabase)**: em **Ajustes › Banco online**, conecte uma vez e envie o **link de conexão** para os celulares da equipe.
+- Em **Ajustes › Dados de exemplo** há uma equipe de teste (PINs 1111 a 4444).
