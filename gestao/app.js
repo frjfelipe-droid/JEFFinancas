@@ -1,4 +1,4 @@
-/* Gestão de Equipe — chefes e operadores, login por PIN.
+/* Gestão de Barbearia — chefes e barbeiros, login por PIN, atendimentos em 1 toque e ponto automático.
    Tudo fica salvo no navegador (localStorage). Sem servidor. */
 'use strict';
 
@@ -50,6 +50,27 @@ const ICONS = {
   cloudoff: '<path d="M22.61 16.95A5 5 0 0 0 18 10h-1.26a8 8 0 0 0-7.05-6M5 5a8 8 0 0 0 4 15h9a5 5 0 0 0 1.7-.3"/><line x1="1" y1="1" x2="23" y2="23"/>',
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>',
+  scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/>',
+  cloud: '<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>',
+  cloudoff: '<path d="M22.61 16.95A5 5 0 0 0 18 10h-1.26a8 8 0 0 0-7.05-6M5 5a8 8 0 0 0 4 15h9a5 5 0 0 0 1.7-.3"/><line x1="1" y1="1" x2="23" y2="23"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>',
+  login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  dollar: '<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+  undo: '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>',
+  up: '<polyline points="18 15 12 9 6 15"/>',
+  down: '<polyline points="6 9 12 15 18 9"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+  pix: '<rect x="5.5" y="5.5" width="13" height="13" rx="3" transform="rotate(45 12 12)"/><path d="M9.5 12h5"/>',
+  card: '<rect x="2" y="5" width="20" height="14" rx="2.5"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/>',
+  cash: '<rect x="2" y="6" width="20" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
+  send: '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+  chevrons: '<polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/>',
+  chevdown: '<polyline points="6 9 12 15 18 9"/>',
+  activity: '<line x1="6" y1="20" x2="6" y2="13"/><line x1="12" y1="20" x2="12" y2="8"/><line x1="18" y1="20" x2="18" y2="4"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
   refresh: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>',
 };
 const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24">${ICONS[n] || ''}</svg>`;
@@ -94,20 +115,46 @@ async function hashPin(pin, salt) {
 }
 const validPin = (p) => /^\d{4}$/.test(p);
 
+const fmtBRL = (v) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const hm = (ts) => { const d = new Date(ts); return `${z(d.getHours())}:${z(d.getMinutes())}`; };
+const firstName = (u) => (u?.name || '—').split(' ')[0];
+const isMobile = () => window.innerWidth <= 900;
+
 /* ============================== DADOS ============================== */
 const KEY = 'gestao.db.v1';
 const SKEY = 'gestao.session';
+const DEFAULT_CHEFE_CODE = '9245';
+const DEFAULT_OP_CODE = '5678';
+const DEFAULT_SERVICES = [
+  ['Apenas corte', '✂️', '#F2522E'],
+  ['Corte + barba', '✂️🧔', '#7C5CFC'],
+  ['Apenas barba', '🧔', '#16A5D8'],
+  ['Sobrancelha', '👁️', '#E3A008'],
+  ['Corte + barba + sobrancelha', '✂️🧔👁️', '#22B455'],
+];
+const PAY = {
+  pix: { label: 'PIX', sub: 'Na hora', icon: 'pix', color: '#16A5D8' },
+  debito: { label: 'Débito', sub: 'Cartão de débito', icon: 'card', color: '#7C5CFC' },
+  credito: { label: 'Crédito', sub: 'Cartão de crédito', icon: 'card', color: '#E84393' },
+  dinheiro: { label: 'Espécie', sub: 'Dinheiro', icon: 'cash', color: '#22B455' },
+};
+const payChip = (k) => { const p = PAY[k]; return p ? `<span class="pay-chip" style="--c:${p.color}">${ic(p.icon)} ${p.label}</span>` : '<span style="color:var(--muted)">—</span>'; };
 const emptyDb = () => ({
-  version: 1,
-  settings: { company: 'Minha Empresa', dailyGoal: 8, lockMinutes: 15 },
-  users: [], services: [], tasks: [], logs: [], activity: [], timers: {},
+  version: 3,
+  settings: { company: 'Minha Barbearia', metaDia: 10, metaMes: 250, openTime: '09:00', closeTime: '23:59', lockMinutes: 15, chefeHash: '', opCode: DEFAULT_OP_CODE },
+  users: [], services: [], tasks: [], atend: [], shifts: [], notifs: [], logs: [], activity: [],
 });
 let db = load();
-db.activity.forEach((a, i) => { if (!a.id) a.id = 'a' + a.at.toString(36) + i; });
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) { const d = JSON.parse(raw); return Object.assign(emptyDb(), d, { settings: Object.assign(emptyDb().settings, d.settings) }); }
+    if (raw) {
+      const d = JSON.parse(raw);
+      const out = Object.assign(emptyDb(), d, { settings: Object.assign(emptyDb().settings, d.settings) });
+      delete out.timers;
+      out.activity.forEach((a, i) => { if (!a.id) a.id = 'a' + a.at.toString(36) + i; });
+      return out;
+    }
   } catch (e) { console.error(e); }
   return emptyDb();
 }
@@ -119,105 +166,188 @@ function save() {
 const userById = (id) => db.users.find((u) => u.id === id);
 const svcById = (id) => db.services.find((s) => s.id === id);
 const taskById = (id) => db.tasks.find((t) => t.id === id);
-const logById = (id) => db.logs.find((l) => l.id === id);
 const operators = (all = false) => db.users.filter((u) => u.role === 'operador' && (all || u.active));
+const barbers = () => db.users.filter((u) => u.active && (u.role === 'operador' || db.atend.some((a) => a.userId === u.id)));
 const activeChefes = () => db.users.filter((u) => u.role === 'chefe' && u.active);
+const activeServices = () => db.services.filter((s) => s.active !== false).sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
 const isOpen = (t) => t.status === 'pendente' || t.status === 'andamento';
 const isLate = (t) => isOpen(t) && t.due && t.due < today();
+const metaDia = (u) => Number(u?.metaDia) || Number(db.settings.metaDia) || 10;
+const metaMes = (u) => Number(u?.metaMes) || Number(db.settings.metaMes) || 250;
+const atendOf = (uid, from, to) => db.atend.filter((a) => (!uid || a.userId === uid) && (!from || a.date >= from) && (!to || a.date <= to));
+const sumPrice = (list) => list.reduce((s, a) => s + (Number(a.price) || 0), 0);
+const monthStart = () => today().slice(0, 8) + '01';
+const codeHash = (c) => hashPin(c, 'codigo-da-equipe');
 function addAct(text, userId = me?.id) {
   db.activity.unshift({ id: uid(), at: Date.now(), userId, text });
-  if (db.activity.length > 400) db.activity.length = 400;
+  if (db.activity.length > 300) db.activity.length = 300;
+}
+function ensureDefaultServices() {
+  let added = false;
+  DEFAULT_SERVICES.forEach(([name, emoji, color], i) => {
+    if (db.services.some((s) => s.name.toLowerCase() === name.toLowerCase())) return;
+    db.services.push({ id: uid(), name, emoji, color, price: 0, active: true, order: i, desc: '' });
+    added = true;
+  });
+  return added;
+}
+
+/* ---------- Avisos (notificações) ---------- */
+const NOTIF_STYLE = { in: ['login', '#22B455'], out: ['power', '#8B909C'], meta: ['award', '#E3A008'], task: ['clipboard', '#7C5CFC'], done: ['checksq', '#22B455'], msg: ['msg', '#F2522E'], team: ['users', '#16A5D8'] };
+function notify(to, title, body, kind = 'msg', id = null, from = me?.id || 'system') {
+  id = id || uid();
+  if (db.notifs.some((n) => n.id === id)) return;
+  db.notifs.unshift({ id, at: Date.now(), to, title, body, kind, from });
+  if (db.notifs.length > 200) db.notifs.length = 200;
+}
+const notifForMe = (n) => me && (n.to === 'all' || n.to === me.role || n.to === me.id) && n.from !== me.id;
+const myNotifs = () => db.notifs.filter(notifForMe).sort((a, b) => b.at - a.at);
+const lastRead = () => Number(localStorage.getItem('gestao.read.' + me.id) || 0);
+const unreadCount = () => (me ? myNotifs().filter((n) => n.at > lastRead()).length : 0);
+function showSystemNotif(n) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const opts = { body: n.body, tag: n.id, icon: 'icon-192.png', badge: 'icon-192.png' };
+  if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then((r) => r.showNotification(n.title, opts)).catch(() => {});
+  else try { new Notification(n.title, opts); } catch (e) { /* sem suporte */ }
+}
+function onRemoteNotif(n) {
+  if (!notifForMe(n) || Date.now() - n.at > 15 * 60000) return;
+  showSystemNotif(n);
+  toast(`${n.title}${n.body ? ' · ' + n.body : ''}`, '', `<button class="toast-btn" data-act="go" data-v="avisos">Ver</button>`, 6000);
+}
+
+/* ---------- Horário de funcionamento e ponto ---------- */
+const nowHM = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const openMin = () => toMin(db.settings.openTime || '09:00');
+const closeMin = () => toMin(db.settings.closeTime || '23:59');
+const withinHours = () => { const n = nowHM(); return n >= openMin() && n < closeMin(); };
+const hoursText = () => `das ${db.settings.openTime || '09:00'} às ${db.settings.closeTime || '23:59'}`;
+function closeTsFor(date) { const d = parseISO(date); const m = closeMin(); d.setHours(Math.floor(m / 60), m % 60, 0, 0); return d.getTime(); }
+const openShift = (uid) => db.shifts.find((s) => s.userId === uid && !s.out);
+const shiftMin = (s) => Math.max(0, ((s.out || Date.now()) - s.in) / 60000);
+const dayShifts = (uid, date) => db.shifts.filter((s) => s.userId === uid && s.date === date).sort((a, b) => a.in - b.in);
+const shiftsMin = (list) => list.reduce((m, s) => m + shiftMin(s), 0);
+const isOnline = (u) => { const s = openShift(u.id); return s && Date.now() - (s.lastSeen || s.in) < 3 * 60000; };
+function startShift(u) {
+  if (!u || u.role !== 'operador') return false;
+  closeStaleShifts();
+  if (openShift(u.id)) return false;
+  const s = { id: uid(), userId: u.id, date: today(), in: Date.now(), out: null, lastSeen: Date.now(), closedBy: '' };
+  db.shifts.push(s);
+  addAct('registrou entrada', u.id);
+  notify('chefe', `${u.name} entrou`, `Entrada às ${hm(s.in)}`, 'in', 'in_' + s.id, u.id);
+  return true;
+}
+function endShift(s, by) {
+  s.out = by === 'auto' ? Math.max(s.in, Math.min(Date.now(), closeTsFor(s.date))) : Date.now();
+  s.closedBy = by;
+  const u = userById(s.userId);
+  addAct(by === 'auto' ? `teve o expediente encerrado às ${hm(s.out)} (automático)` : by === 'chefe' ? 'teve o expediente encerrado pelo chefe' : 'encerrou o expediente', s.userId);
+  const n = atendOf(s.userId, s.date, s.date).length;
+  notify('chefe', `${u?.name || 'Barbeiro'} encerrou o expediente`, `${hm(s.in)}–${hm(s.out)} · ${fmtMin(shiftMin(s))} · ${plural(n, 'atendimento', 'atendimentos')}${by === 'auto' ? ' (automático)' : ''}`, 'out', 'out_' + s.id, by === 'operador' ? s.userId : 'system');
+}
+function closeStaleShifts() {
+  let changed = false;
+  db.shifts.filter((s) => !s.out).forEach((s) => {
+    if (s.date < today() || (s.date === today() && nowHM() >= closeMin())) { endShift(s, 'auto'); changed = true; }
+  });
+  return changed;
 }
 
 /* ============================== ESTADO ============================== */
 let me = null;
 const S = {
-  view: null,
-  login: { step: 'pick', userId: null, pin: '', msg: '', busy: false },
+  view: null, renderedView: null,
+  login: { step: 'home', role: '', pin: '', msg: '', busy: false, ok: false },
   attempts: {},
-  dashMetric: 'horas',
-  dashTab: 'abertas',
+  dashMetric: 'qtd',
   taskMode: 'kanban',
   taskFilter: { q: '', op: '', svc: '', prio: '' },
-  logFilter: { op: '', status: '', from: addDays(today(), -6), to: today() },
-  teamFilter: { q: '', role: '' },
-  report: { period: '7', from: addDays(today(), -6), to: today(), op: '' },
+  atFilter: { op: '', svc: '', pay: '', from: today(), to: today() },
+  pontoDate: today(),
+  teamFilter: { q: '' },
+  report: { period: 'mes', from: addDays(today(), -6), to: today(), op: '' },
   menuOpen: false, sideOpen: false,
+  mini: localStorage.getItem('gestao.mini') === '1',
+  groupOpen: localStorage.getItem('gestao.group') !== '0',
+  pay: '',
 };
 let lastActivity = Date.now();
 let renderLater = false;
+let finishing = false;
+
+/* ---------- Tema ---------- */
+const getTheme = () => localStorage.getItem('gestao.theme') || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#0D0E10' : '#F1F3F7';
+}
+applyTheme(getTheme());
 
 function restoreSession() {
   try {
     const s = JSON.parse(localStorage.getItem(SKEY) || 'null');
     if (!s) return;
     const u = userById(s.userId);
-    const mins = db.settings.lockMinutes || 0;
-    if (u && u.active && (!mins || Date.now() - s.at < mins * 60000)) { me = u; S.view = defaultView(); }
+    if (!u || !u.active) return;
+    if (u.role === 'operador') {
+      if (!withinHours()) return;
+      me = u; startShift(u); save();
+    } else {
+      const mins = db.settings.lockMinutes || 0;
+      if (mins && Date.now() - s.at > mins * 60000) return;
+      me = u;
+    }
+    S.view = defaultView();
   } catch (e) { /* ignora */ }
 }
 const touchSession = () => { if (me) localStorage.setItem(SKEY, JSON.stringify({ userId: me.id, at: Date.now() })); };
-const defaultView = () => (me.role === 'chefe' ? 'dashboard' : 'painel');
+const defaultView = () => (me.role === 'chefe' ? 'dashboard' : 'inicio');
 
 /* ============================== RENDER ============================== */
 function render() {
   const a = document.activeElement;
   const keep = a && a.id ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
-  const root = $('#root');
-  root.innerHTML = me ? appHtml() : loginHtml();
+  $('#root').innerHTML = me ? appHtml() : loginHtml();
+  if (me && S.renderedView !== S.view) { const m = $('.main'); if (m) m.classList.add('view-anim'); S.renderedView = S.view; }
+  if (!me) S.renderedView = null;
   if (keep) {
     const el = document.getElementById(keep.id);
     if (el && el !== document.body) { el.focus(); try { if (keep.s != null) el.setSelectionRange(keep.s, keep.e); } catch (e) { /* select */ } }
   }
   tick();
 }
+const roleName = (u) => (u.role === 'chefe' ? 'Chefe' : 'Barbeiro');
+function avatar(u, size = '') {
+  if (!u) return `<div class="avatar ${size}" style="background:#9AA0AE">?</div>`;
+  return `<div class="avatar ${size}" style="background:${esc(u.color || COLORS[0])}">${esc(initials(u.name))}</div>`;
+}
+const emptyBox = (icon, text) => `<div class="empty">${ic(icon)}<div>${text}</div></div>`;
+const progress = (v, max) => { const p = Math.min(100, Math.round((v / Math.max(1, max)) * 100)); return `<div class="progress"><i style="width:${p}%;${p >= 100 ? 'background:var(--green)' : ''}"></i></div>`; };
+const logo = () => `<div class="logo">${ic('scissors')}</div>`;
+const themeBtn = () => `<button class="icon-btn" data-act="toggleTheme" title="Mudar tema">${ic(getTheme() === 'dark' ? 'sun' : 'moon')}</button>`;
 
 /* ---------- LOGIN ---------- */
 function loginHtml() {
   const L = S.login;
-  if (!db.users.length) L.step = 'setup';
-  else if (L.step === 'setup') L.step = 'pick';
-  let box = '';
-  if (L.step === 'setup') {
-    box = `
-      <h2>Primeiro acesso</h2>
-      <p class="sub">Crie a conta do <b>chefe</b>. Depois você cadastra os operadores, cada um com o seu PIN.</p>
-      <div class="field"><label>Nome da empresa / equipe</label><input class="input" id="suCompany" placeholder="Ex.: Oficina Central" value="${esc(db.settings.company === 'Minha Empresa' ? '' : db.settings.company)}"></div>
-      <div class="field"><label>Seu nome</label><input class="input" id="suName" placeholder="Ex.: Jeferson"></div>
-      <div class="grid2">
-        <div class="field"><label>PIN (4 números)</label><input class="input" id="suPin" type="password" inputmode="numeric" maxlength="4" placeholder="••••"></div>
-        <div class="field"><label>Repita o PIN</label><input class="input" id="suPin2" type="password" inputmode="numeric" maxlength="4" placeholder="••••"></div>
-      </div>
-      <div class="pin-msg">${esc(L.msg)}</div>
-      <button class="btn primary block" data-act="setupCreate">${ic('check')} Criar conta de chefe</button>
-      <button class="btn block" style="margin-top:10px" data-act="joinOpen">${ic('cloud')} Já tenho uma equipe: conectar este celular</button>`;
-  } else if (L.step === 'pick') {
-    const users = db.users.filter((u) => u.active).sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role === 'chefe' ? -1 : 1));
-    box = `
-      <h2>Quem está entrando?</h2>
-      <p class="sub">${esc(db.settings.company)} · escolha o seu nome e digite o seu PIN</p>
-      <div class="user-grid">
-        ${users.map((u) => `
-          <button class="user-card" data-act="pickUser" data-id="${u.id}">
-            ${avatar(u, 'lg')}
-            <span class="nm">${esc(u.name)}</span>
-            <span class="role-tag ${u.role}">${u.role === 'chefe' ? 'Chefe' : 'Operador'}</span>
-          </button>`).join('')}
-      </div>
-      <div style="margin-top:18px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;justify-content:center">
-        ${cloud ? `${ic('cloud')} Conectado ao banco online` : `<button data-act="joinOpen" style="color:var(--accent);font-size:12px">${ic('cloud')} Conectar este aparelho a uma equipe</button>`}
+  let body = '';
+  if (L.step === 'home') {
+    body = `
+      <h2>Entrar</h2>
+      <p class="sub">Escolha como você vai entrar.</p>
+      <div class="role-pick">
+        <button class="role-btn" data-act="pickRole" data-r="chefe"><span class="ri">${ic('shield')}</span><span><b>Chefe</b><small>Gestão, equipe e relatórios</small></span>${ic('arrow')}</button>
+        <button class="role-btn op" data-act="pickRole" data-r="operador"><span class="ri">${ic('scissors')}</span><span><b>Operador</b><small>Barbeiro: registrar atendimentos</small></span>${ic('arrow')}</button>
       </div>`;
-  } else {
-    const u = userById(L.userId);
-    const lock = S.attempts[L.userId];
+  } else if (L.step === 'code') {
+    const lock = S.attempts[L.role];
     const locked = lock && lock.until > Date.now();
-    box = `
+    body = `
       <div class="pin-head">
         <button class="back" data-act="loginBack" title="Voltar">${ic('back')}</button>
-        ${avatar(u)}
-        <div><b>${esc(u.name)}</b><br><span class="role-tag ${u.role}">${u.role === 'chefe' ? 'Chefe' : 'Operador'}</span></div>
+        <div><b style="font-size:16px;font-weight:600">${L.role === 'chefe' ? 'Entrar como chefe' : 'Entrar como operador'}</b><br><small style="color:var(--muted)">Digite a senha de 4 números</small></div>
       </div>
-      <p class="sub" style="text-align:center;margin:0 0 6px">Digite o seu PIN de 4 números</p>
+      ${L.role === 'operador' && !withinHours() ? `<div class="closed-note">${ic('clock')} Fora do horário: o sistema dos barbeiros funciona ${hoursText()}.</div>` : ''}
       <div class="pin-dots" id="pinDots">${[0, 1, 2, 3].map((i) => `<i class="${i < L.pin.length ? 'on' : ''}"></i>`).join('')}</div>
       <div class="pin-msg" id="pinMsg">${locked ? `Muitas tentativas. Aguarde ${Math.ceil((lock.until - Date.now()) / 1000)}s` : esc(L.msg)}</div>
       <div class="keypad">
@@ -226,127 +356,219 @@ function loginHtml() {
         <button data-act="pinKey" data-k="0">0</button>
         <button class="k-ok" data-act="pinKey" data-k="ok" title="Entrar">${ic('arrow')}</button>
       </div>`;
+  } else {
+    const list = (L.role === 'chefe' ? activeChefes() : operators()).sort((a, b) => a.name.localeCompare(b.name));
+    body = `
+      <div class="pin-head">
+        <button class="back" data-act="loginBack" title="Voltar">${ic('back')}</button>
+        <div><b style="font-size:16px;font-weight:600">Quem é você?</b><br><small style="color:var(--muted)">Toque no seu nome</small></div>
+      </div>
+      <div class="user-grid">
+        ${list.map((u) => `<button class="user-card" data-act="pickUser" data-id="${u.id}">${avatar(u, 'lg')}<span class="nm">${esc(u.name)}</span></button>`).join('')}
+      </div>
+      ${L.role === 'operador' ? '<p class="sub" style="text-align:center;margin:14px 0 0;font-size:12px">Ao entrar, a sua <b>entrada</b> no ponto é registrada.</p>' : ''}`;
   }
   return `
   <div class="login-wrap">
-    <aside class="login-side">
-      <div class="brand">${ic('briefcase')} ${esc(db.settings.company)}</div>
-      <div>
-        <h1>Gestão da equipe, simples e organizada.</h1>
-        <p>Operadores registram o que fizeram. Chefes distribuem tarefas, revisam os registros e acompanham a produtividade.</p>
+    <div class="login-box">
+      <div class="login-brand">${logo()}<div><b>${esc(db.settings.company)}</b><small>${fmtLong(today())}</small></div><div style="margin-left:auto">${themeBtn()}</div></div>
+      <div class="login-step" key="${L.step}">${body}</div>
+      <div class="login-foot">
+        ${cloud ? `<span>${ic('cloud')} Conectado à equipe</span>` : `<button class="link-btn" data-act="joinOpen">${ic('cloud')} Recebeu o link do chefe? Conectar</button>`}
       </div>
-      <div class="login-feats"><span>PIN individual</span><span>Tarefas</span><span>Registros diários</span><span>Relatórios</span></div>
-    </aside>
-    <main class="login-main"><div class="login-box">${box}</div></main>
+    </div>
   </div>`;
 }
 
-function avatar(u, size = '') {
-  if (!u) return `<div class="avatar ${size}" style="background:#C9CEDB">?</div>`;
-  return `<div class="avatar ${size}" style="background:${esc(u.color || COLORS[0])}">${esc(initials(u.name))}</div>`;
-}
-
 /* ---------- SHELL ---------- */
-const NAV = {
-  chefe: [['dashboard', 'Painel', 'grid'], ['tarefas', 'Tarefas', 'clipboard'], ['registros', 'Registros', 'file'], ['equipe', 'Equipe', 'users'], ['servicos', 'Serviços', 'tag'], ['relatorios', 'Relatórios', 'chart'], ['ajustes', 'Ajustes', 'settings']],
-  operador: [['painel', 'Meu painel', 'grid'], ['tarefas', 'Minhas tarefas', 'clipboard'], ['registros', 'Meus registros', 'file'], ['ajustes', 'Ajustes', 'settings']],
-};
-function badges() {
-  if (me.role === 'chefe') return { registros: db.logs.filter((l) => l.status === 'enviado').length, tarefas: db.tasks.filter(isLate).length };
-  return {
-    tarefas: db.tasks.filter((t) => t.assignedTo === me.id && isOpen(t)).length,
-    registros: db.logs.filter((l) => l.userId === me.id && l.status === 'ajustar').length,
-  };
+function navFor() {
+  const chefe = me.role === 'chefe';
+  const t = today();
+  const online = operators().filter((u) => openShift(u.id)).length;
+  const lateT = db.tasks.filter(isLate).length;
+  const myT = db.tasks.filter((x) => x.assignedTo === me.id && isOpen(x)).length;
+  const menu = chefe ? [
+    { v: 'dashboard', l: 'Início', i: 'home' },
+    { group: 'Atividade', i: 'activity', children: [
+      { v: 'atendimentos', l: 'Atendimentos', dot: '#7C5CFC' },
+      { v: 'ponto', l: 'Ponto', dot: '#E84393' },
+      { v: 'relatorios', l: 'Relatórios', dot: '#F2522E' }] },
+    { v: 'equipe', l: 'Equipe', i: 'users', badge: online || '' },
+    { v: 'servicos', l: 'Serviços', i: 'tag' },
+    { v: 'tarefas', l: 'Tarefas', i: 'clipboard', badge: lateT || '', hot: true },
+  ] : [
+    { v: 'inicio', l: 'Atender', i: 'scissors' },
+    { group: 'Atividade', i: 'activity', children: [
+      { v: 'atendimentos', l: 'Meus atendimentos', dot: '#7C5CFC' },
+      { v: 'ponto', l: 'Meu ponto', dot: '#E84393' }] },
+    ...(db.tasks.some((x) => x.assignedTo === me.id) ? [{ v: 'tarefas', l: 'Tarefas', i: 'clipboard', badge: myT || '' }] : []),
+  ];
+  const n = unreadCount();
+  const other = [
+    { v: 'avisos', l: 'Avisos', i: 'bell', badge: n || '', hot: true },
+    { act: 'tutorial', l: 'Tutorial', i: 'help' },
+    { v: 'ajustes', l: 'Ajustes', i: 'settings' },
+  ];
+  void t;
+  return [['Menu', menu], ['Outros', other]];
+}
+function sideItem(it) {
+  if (it.group) {
+    const anyOn = it.children.some((c) => c.v === S.view);
+    const open = S.groupOpen || S.mini;
+    return `<button class="s-item ${anyOn && !open ? 'on' : ''} ${open ? 'open' : ''}" data-act="toggleGroup" data-tip="${it.group}">${ic(it.i)}<span class="lbl">${it.group}</span>${ic('chevdown', 'chev')}</button>
+      <div class="s-sub ${open ? '' : 'closed'}"><div>${it.children.map((c) => `<button class="s-subitem ${S.view === c.v ? 'on' : ''}" data-act="go" data-v="${c.v}" data-tip="${c.l}"><span class="sdot" style="background:${c.dot}"></span><span class="lbl">${c.l}</span></button>`).join('')}</div></div>`;
+  }
+  return `<button class="s-item ${S.view === it.v ? 'on' : ''}" ${it.act ? `data-act="${it.act}"` : `data-act="go" data-v="${it.v}"`} data-tip="${it.l}">${ic(it.i)}<span class="lbl">${it.l}</span>${it.badge ? `<span class="s-badge ${it.hot ? 'hot' : ''}">${it.badge}</span>` : ''}</button>`;
+}
+function bottomNav() {
+  const n = unreadCount();
+  const items = me.role === 'chefe'
+    ? [['dashboard', 'Início', 'home'], ['atendimentos', 'Atendim.', 'scissors'], ['ponto', 'Ponto', 'clock'], ['equipe', 'Equipe', 'users']]
+    : [['inicio', 'Atender', 'scissors'], ['atendimentos', 'Histórico', 'list'], ['ponto', 'Ponto', 'clock'], ['avisos', 'Avisos', 'bell']];
+  return `<nav class="bottom-nav">${items.map(([v, l, i]) => `<button class="${S.view === v ? 'on' : ''}" data-act="go" data-v="${v}">${ic(i)}<span>${l}</span>${v === 'avisos' && n ? `<span class="bdot">${n}</span>` : ''}</button>`).join('')}
+    <button data-act="toggleSide">${ic('menu')}<span>Mais</span>${me.role === 'chefe' && n ? `<span class="bdot">${n}</span>` : ''}</button></nav>`;
 }
 function appHtml() {
-  const nav = NAV[me.role];
-  if (!nav.some((n) => n[0] === S.view)) S.view = defaultView();
-  const b = badges();
-  const bell = me.role === 'chefe' ? b.registros : b.registros + db.tasks.filter((t) => t.assignedTo === me.id && t.status === 'pendente' && !t.seen).length;
-  const topNav = me.role === 'chefe'
-    ? [['dashboard', 'Início'], ['tarefas', 'Tarefas'], ['registros', 'Registros'], ['relatorios', 'Relatórios']]
-    : [['painel', 'Início'], ['tarefas', 'Tarefas'], ['registros', 'Registros']];
-  const goal = (db.settings.dailyGoal || 8) * 60;
-  const todayMin = me.role === 'chefe'
-    ? sumMin(db.logs.filter((l) => l.date === today()))
-    : sumMin(db.logs.filter((l) => l.date === today() && l.userId === me.id));
-  const goalMin = me.role === 'chefe' ? goal * Math.max(1, operators().length) : goal;
-  const pct = Math.min(100, Math.round((todayMin / goalMin) * 100));
+  const views = navFor().flatMap(([, items]) => items.flatMap((i) => (i.children ? i.children.map((c) => c.v) : [i.v]))).filter(Boolean);
+  if (!views.includes(S.view)) S.view = defaultView();
+  const t = today();
+  const isChefe = me.role === 'chefe';
+  const count = isChefe ? atendOf('', t, t).length : atendOf(me.id, t, t).length;
+  const goal = isChefe ? barbers().reduce((s, u) => s + metaDia(u), 0) : metaDia(me);
+  const sh = !isChefe && openShift(me.id);
+  const n = unreadCount();
   return `
-  <div class="app">
-    <header class="topbar">
-      <button class="icon-btn mob-only" data-act="toggleSide">${ic('menu')}</button>
-      <div class="brand">${ic('briefcase')} ${esc(db.settings.company)}</div>
-      <nav class="top-nav">
-        ${topNav.map(([v, l]) => `<button class="${S.view === v ? 'on' : ''}" data-act="go" data-v="${v}">${l}</button>`).join('')}
-        <button data-act="help">Ajuda</button>
-      </nav>
-      <div class="top-actions">
-        ${cloudBadge()}
-        <button class="icon-btn" data-act="openSearch" title="Buscar">${ic('search')}</button>
-        <button class="icon-btn" data-act="bell" title="Avisos">${ic('bell')}${bell ? `<span class="dot">${bell}</span>` : ''}</button>
-        <div class="me">
-          ${avatar(me)}
-          <div class="info"><b>${esc(me.name)}</b><small>${me.role === 'chefe' ? 'Chefe' : 'Operador'}${me.cargo ? ' · ' + esc(me.cargo) : ''}</small></div>
-          <button class="more" data-act="toggleMenu" title="Menu">${ic('more')}</button>
-          ${S.menuOpen ? `<div class="me-menu">
-            <button data-act="go" data-v="ajustes">${ic('key')} Trocar meu PIN</button>
-            <button data-act="lockNow">${ic('lock')} Bloquear tela</button>
-            <button data-act="logout">${ic('logout')} Sair / trocar usuário</button>
-          </div>` : ''}
-        </div>
+  <div class="layout">
+    ${S.sideOpen ? '<div class="side-scrim" data-act="toggleSide"></div>' : ''}
+    <aside class="sidebar ${S.mini && !isMobile() ? 'mini' : ''} ${S.sideOpen ? 'open' : ''}">
+      <div class="s-head">${logo()}<span class="s-name">${esc(db.settings.company)}</span><button class="collapse-btn" data-act="toggleMini" title="Recolher menu">${ic('chevrons')}</button></div>
+      <div class="s-scroll">
+        ${navFor().map(([label, items], gi) => `${gi ? '<div class="s-sep"></div>' : ''}<div class="s-label">${label}</div>${items.map(sideItem).join('')}`).join('')}
       </div>
-    </header>
-    <div class="body">
-      <aside class="sidebar ${S.sideOpen ? 'open' : ''}">
-        <nav class="side-nav">
-          ${nav.map(([v, l, i]) => `<button class="${S.view === v ? 'on' : ''}" data-act="go" data-v="${v}">${ic(i)} ${l}${b[v] ? `<span class="badge">${b[v]}</span>` : ''}</button>`).join('')}
-        </nav>
-        <div class="side-foot">
-          <small>${me.role === 'chefe' ? 'Horas da equipe hoje' : 'Minhas horas hoje'}</small>
-          <div class="progress"><i style="width:${pct}%"></i></div>
-          <div class="ph"><span>${fmtMin(todayMin)}</span><span>meta ${fmtMin(goalMin)}</span></div>
-          <button class="btn sm block" style="margin-top:16px" data-act="logout">${ic('logout')} Sair</button>
+      <div class="s-foot">
+        <div class="s-meta" style="margin-bottom:12px">
+          <small>${isChefe ? 'META DA EQUIPE HOJE' : 'MINHA META HOJE'}</small>
+          ${progress(count, goal)}
+          <div class="ph"><span>${count} de ${goal}</span>${sh ? `<span>Entrada ${hm(sh.in)}</span>` : ''}</div>
         </div>
-      </aside>
+        ${!isChefe ? `<button class="btn sm block danger" data-act="endDay" data-tip="Encerrar expediente" style="position:relative">${ic('power')}<span class="lbl">Encerrar expediente</span></button>` : `<button class="btn sm block" data-act="logout" data-tip="Sair" style="position:relative">${ic('logout')}<span class="lbl">Sair</span></button>`}
+      </div>
+    </aside>
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="t-brand">${logo()}<span>${esc(db.settings.company)}</span></div>
+        <span class="t-date">${DIAS[parseISO(t).getDay()]}, ${fmtLong(t)}</span>
+        <div class="top-actions">
+          ${cloudBadge()}
+          ${themeBtn()}
+          <button class="icon-btn" data-act="go" data-v="avisos" title="Avisos">${ic('bell')}${n ? `<span class="dot">${n}</span>` : ''}</button>
+          <div class="me">
+            ${avatar(me, 'sm')}
+            <div class="info"><b>${esc(me.name)}</b><small>${roleName(me)}</small></div>
+            <button class="more" data-act="toggleMenu" title="Menu">${ic('more')}</button>
+            ${S.menuOpen ? `<div class="me-menu">
+              <button data-act="tutorial">${ic('help')} Ver tutorial</button>
+              <button data-act="go" data-v="ajustes">${ic('settings')} Ajustes</button>
+              ${!isChefe ? `<button data-act="endDay" class="danger">${ic('power')} Encerrar expediente</button>` : `<button data-act="lockNow">${ic('lock')} Bloquear tela</button>`}
+              <button data-act="logout">${ic('logout')} Sair / trocar usuário</button>
+            </div>` : ''}
+          </div>
+        </div>
+      </header>
       <main class="main">${viewHtml()}</main>
     </div>
+    ${bottomNav()}
   </div>`;
 }
 function viewHtml() {
   switch (S.view) {
     case 'dashboard': return dashboardHtml();
-    case 'painel': return painelHtml();
+    case 'inicio': return inicioHtml();
+    case 'atendimentos': return atendimentosHtml();
+    case 'ponto': return me.role === 'chefe' ? pontoChefeHtml() : pontoOpHtml();
     case 'tarefas': return tarefasHtml();
-    case 'registros': return registrosHtml();
     case 'equipe': return equipeHtml();
     case 'servicos': return servicosHtml();
     case 'relatorios': return relatoriosHtml();
+    case 'avisos': return avisosHtml();
     case 'ajustes': return ajustesHtml();
     default: return '';
   }
 }
-const sumMin = (logs) => logs.reduce((a, l) => a + (l.minutes || 0), 0);
-const emptyBox = (icon, text) => `<div class="empty">${ic(icon)}<div>${text}</div></div>`;
 
-/* ---------- DASHBOARD (chefe) ---------- */
+/* ---------- ATENDER (barbeiro) ---------- */
+function inicioHtml() {
+  const t = today();
+  const mine = atendOf(me.id, t, t);
+  const month = atendOf(me.id, monthStart(), t);
+  const sh = openShift(me.id);
+  const svcs = activeServices();
+  const md = metaDia(me), mm = metaMes(me);
+  const recent = mine.slice().sort((a, b) => b.at - a.at);
+  return `
+  <div class="page-title"><div><h1>Olá, ${esc(firstName(me))} 👋</h1><p>Terminou um atendimento? Toque no serviço.</p></div>
+    ${sh ? `<span class="clock-chip"><span class="dot-on"></span> Entrada ${hm(sh.in)} · <span data-dur="${sh.in}"></span></span>` : ''}</div>
+  <div class="svc-grid">
+    ${svcs.map((s) => {
+      const n = mine.filter((a) => a.serviceId === s.id).length;
+      return `<button class="svc-btn" data-act="quick" data-id="${s.id}" id="q_${s.id}" style="--c:${esc(s.color || '#F2522E')}">
+        ${n ? `<span class="cnt">${n} hoje</span>` : ''}
+        <span class="em">${esc(s.emoji || '✂️')}</span>
+        <b>${esc(s.name)}</b>
+        ${s.price ? `<small>${fmtBRL(s.price)}</small>` : ''}
+      </button>`;
+    }).join('') || `<div class="card" style="grid-column:1/-1">${emptyBox('tag', 'O chefe ainda não cadastrou os serviços.')}</div>`}
+  </div>
+  <div class="op-grid" style="margin-top:18px">
+    <div class="card"><div class="card-h"><h3>Meta de hoje</h3>${ic('target')}</div>
+      <div class="big-num">${mine.length}<small> / ${md}</small></div>${progress(mine.length, md)}
+      <small class="hint">${mine.length >= md ? '🎉 Meta batida!' : `Faltam ${md - mine.length}`}</small></div>
+    <div class="card"><div class="card-h"><h3>Meta do mês</h3>${ic('chart')}</div>
+      <div class="big-num">${month.length}<small> / ${mm}</small></div>${progress(month.length, mm)}
+      <small class="hint">${month.length >= mm ? '🏆 Meta batida!' : `Faltam ${mm - month.length}`}</small></div>
+    <div class="card"><div class="card-h"><h3>Tempo hoje</h3>${ic('clock')}</div>
+      <div class="big-num">${sh ? `<span data-dur="${sh.in}" data-base="${shiftsMin(dayShifts(me.id, t).filter((x) => x.out))}"></span>` : fmtMin(shiftsMin(dayShifts(me.id, t)))}</div>
+      <small class="hint">${sh ? `Fecha às ${db.settings.closeTime}` : 'Encerrado'}</small></div>
+    <div class="card"><div class="card-h"><h3>Faturado hoje</h3>${ic('dollar')}</div>
+      <div class="big-num" style="font-size:22px">${fmtBRL(sumPrice(mine))}</div><small class="hint">${plural(month.length, 'atendimento', 'atendimentos')} no mês</small></div>
+  </div>
+  <div class="card">
+    <div class="card-h"><h3>Hoje</h3><span class="chip plain" style="background:var(--soft);color:var(--muted)">${plural(mine.length, 'atendimento', 'atendimentos')}</span></div>
+    ${recent.length ? atendTable(recent, { showUser: false, showDate: false }) : emptyBox('scissors', 'Nenhum atendimento ainda hoje.')}
+  </div>`;
+}
+const canDelete = (a) => me.role === 'chefe' || (a.userId === me.id && Date.now() - a.at < 10 * 60000);
+function atendTable(list, { showUser = true, showDate = true } = {}) {
+  return `<div class="tbl-wrap"><table class="rt">
+    <thead><tr>${showDate ? '<th>Data</th>' : ''}<th>Hora</th>${showUser ? '<th>Barbeiro</th>' : ''}<th>Serviço</th><th>Pagamento</th><th>Valor</th><th></th></tr></thead>
+    <tbody>${list.map((a) => { const u = userById(a.userId); const s = svcById(a.serviceId); return `<tr>
+      ${showDate ? `<td data-label="Data">${fmtDate(a.date)}</td>` : ''}<td data-label="Hora"><b style="font-weight:600">${esc(a.time)}</b></td>
+      ${showUser ? `<td data-label="Barbeiro"><div class="person">${avatar(u, 'sm')}${esc(u?.name || 'Removido')}</div></td>` : ''}
+      <td data-label="Serviço" class="${showUser ? '' : 'full'}">${esc(s?.emoji || '')} ${esc(a.serviceName || s?.name || '—')}${a.by && a.by !== a.userId ? ' <small style="color:var(--muted)">(chefe)</small>' : ''}</td>
+      <td data-label="Pagamento">${payChip(a.pay)}</td>
+      <td data-label="Valor">${a.price ? fmtBRL(a.price) : '—'}</td>
+      <td class="act"><div class="row-actions">${canDelete(a) ? `<button data-act="delAtend" data-id="${a.id}" title="Apagar">${ic('trash')}</button>` : ''}</div></td>
+    </tr>`; }).join('')}</tbody></table></div>`;
+}
+function payBreakdown(list) {
+  const total = Math.max(1, list.length);
+  return Object.entries(PAY).map(([k, p]) => { const l = list.filter((a) => a.pay === k); return `<div class="hbar"><span class="lbl">${ic(p.icon)} ${p.label}</span><span class="track"><i style="width:${(l.length / total) * 100}%;background:${p.color}"></i></span><span class="v">${l.length} · ${fmtBRL(sumPrice(l)).replace(/,00$/, '')}</span></div>`; }).join('');
+}
+
+/* ---------- INÍCIO DO CHEFE ---------- */
 function statCard(color, icon, title, value, pillVal, pillIcon, sub, act = '') {
   return `<div class="card stat ${color}" ${act}>
-    <div class="stat-top"><div class="stat-ic">${ic(icon)}</div><b>${title}</b><button class="more">${ic('more')}</button></div>
+    <div class="stat-top"><div class="stat-ic">${ic(icon)}</div><b>${title}</b></div>
     <div class="stat-bot">
       <div><small>${sub}</small><strong>${value}</strong></div>
       <div class="stat-pill">${pillVal}<span>${ic(pillIcon)}</span></div>
     </div>
   </div>`;
 }
-function last7(filterFn = () => true) {
+function last7(uid) {
   const days = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = addDays(today(), -i);
-    const logs = db.logs.filter((l) => l.date === d && filterFn(l));
-    const done = db.tasks.filter((t) => t.status === 'concluida' && t.doneAt && isoDate(new Date(t.doneAt)) === d && filterFn({ userId: t.assignedTo }));
-    days.push({ d, horas: sumMin(logs), registros: logs.length, concluidas: done.length });
-  }
+  for (let i = 6; i >= 0; i--) { const d = addDays(today(), -i); const list = atendOf(uid, d, d); days.push({ d, qtd: list.length, valor: sumPrice(list) }); }
   return days;
 }
 function barChart(days, metric) {
@@ -354,183 +576,220 @@ function barChart(days, metric) {
   const max = Math.max(...vals, 1);
   const topIdx = vals.indexOf(Math.max(...vals));
   return `<div class="bars">${days.map((x, i) => {
-    const v = x[metric];
-    const h = Math.max(8, (v / max) * 100);
-    const label = metric === 'horas' ? fmtHours(v) : z(v);
-    const isToday = x.d === today();
+    const v = x[metric]; const h = Math.max(6, (v / max) * 100);
     return `<div class="bar-col ${i === topIdx && v > 0 ? 'top' : ''}" title="${fmtDate(x.d)}">
-      <span class="val">${label}</span>
-      <div class="bar" style="height:${h * 0.7}%"></div>
-      <span class="bar-day">${DIAS[parseISO(x.d).getDay()]}${isToday ? ' ·hoje' : ''}</span>
+      <span class="val">${metric === 'valor' ? fmtBRL(v).replace(/,00$/, '').replace('R$ ', '') : z(v)}</span>
+      <div class="bar" style="height:${h * 0.7}%;animation-delay:${i * 0.05}s"></div>
+      <span class="bar-day">${DIAS[parseISO(x.d).getDay()]}</span>
     </div>`;
   }).join('')}</div>`;
 }
 function dashboardHtml() {
-  const ops = operators();
   const t = today();
-  const todayLogs = db.logs.filter((l) => l.date === t);
-  const workingToday = new Set(todayLogs.map((l) => l.userId)).size;
-  const open = db.tasks.filter(isOpen);
-  const late = open.filter(isLate).length;
-  const pending = db.logs.filter((l) => l.status === 'enviado').length;
-  const doneToday = db.tasks.filter((x) => x.status === 'concluida' && x.doneAt && isoDate(new Date(x.doneAt)) === t).length;
-
-  // ranking da semana
-  const from = addDays(t, -6);
-  const rank = ops.map((u) => {
-    const logs = db.logs.filter((l) => l.userId === u.id && l.date >= from && l.date <= t);
-    const done = db.tasks.filter((x) => x.assignedTo === u.id && x.status === 'concluida' && x.doneAt && isoDate(new Date(x.doneAt)) >= from).length;
-    return { u, min: sumMin(logs), n: logs.length, done };
-  }).sort((a, b) => b.min - a.min || b.done - a.done);
-  const top = rank[0];
-
-  const metricSeg = [['horas', 'Horas'], ['registros', 'Registros'], ['concluidas', 'Concluídas']];
+  const bs = barbers();
+  const todayList = atendOf('', t, t);
+  const monthList = atendOf('', monthStart(), t);
+  const working = operators().filter((u) => openShift(u.id));
+  const online = working.filter(isOnline).length;
+  const goal = bs.reduce((s, u) => s + metaDia(u), 0);
+  const pct = goal ? Math.round((todayList.length / goal) * 100) : 0;
+  const hit = bs.filter((u) => atendOf(u.id, t, t).length >= metaDia(u)).length;
+  const rows = bs.map((u) => ({ u, n: atendOf(u.id, t, t).length, m: atendOf(u.id, monthStart(), t).length, sh: openShift(u.id), first: dayShifts(u.id, t)[0] })).sort((a, b) => b.n - a.n || b.m - a.m);
+  const top = rows[0];
   return `
-  <div class="page-title"><div><h1>Olá, ${esc(me.name.split(' ')[0])} 👋</h1><p>${fmtLong(t)} · visão geral da equipe</p></div>
-    <div class="toolbar"><button class="btn" data-act="newUser">${ic('userplus')} Operador</button><button class="btn primary" data-act="newTask">${ic('plus')} Nova tarefa</button></div></div>
-  ${!ops.length ? `<div class="card" style="margin-bottom:20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
-      <div class="stat-ic" style="background:var(--accent-soft);color:var(--accent);width:44px;height:44px;border-radius:50%;display:grid;place-items:center">${ic('users')}</div>
-      <div style="flex:1;min-width:200px"><b>Comece cadastrando a sua equipe</b><br><small style="color:var(--muted)">Cada operador recebe um PIN de 4 números para entrar. Quer ver o sistema funcionando? Carregue os dados de exemplo.</small></div>
+  <div class="page-title"><div><h1>Olá, ${esc(firstName(me))} 👋</h1><p>Visão geral da barbearia hoje</p></div>
+    <div class="toolbar"><button class="btn" data-act="newUser">${ic('userplus')} Convidar barbeiro</button><button class="btn primary" data-act="manualAtend">${ic('plus')} Lançar atendimento</button></div></div>
+  ${!operators(true).length ? `<div class="card" style="margin-bottom:18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+      <div class="stat-ic" style="background:var(--accent-soft);color:var(--accent);width:46px;height:46px;border-radius:14px;display:grid;place-items:center">${ic('users')}</div>
+      <div style="flex:1;min-width:200px"><b>Convide os seus barbeiros</b><br><small style="color:var(--muted)">Eles entram como Operador com a senha ${esc(db.settings.opCode)} e escolhem o próprio nome.</small></div>
       <button class="btn" data-act="seedDemo">${ic('database')} Dados de exemplo</button>
-      <button class="btn primary" data-act="newUser">${ic('userplus')} Cadastrar operador</button>
+      <button class="btn primary" data-act="newUser">${ic('userplus')} Convidar barbeiro</button>
     </div>` : ''}
   <div class="dash">
     <div class="stats">
-      ${statCard('c-orange', 'users', 'Operadores', plural(ops.length, 'pessoa', 'pessoas'), workingToday, 'check', 'ativos · ' + workingToday + ' trabalhando hoje', 'data-act="go" data-v="equipe" style="cursor:pointer"')}
-      ${statCard('c-green', 'clipboard', 'Tarefas abertas', plural(open.length, 'tarefa', 'tarefas'), late, late ? 'alert' : 'check', late ? `${late} atrasada(s)` : 'nenhuma atrasada', 'data-act="go" data-v="tarefas" style="cursor:pointer"')}
-      ${statCard('c-purple', 'file', 'Registros hoje', plural(todayLogs.length, 'registro', 'registros'), pending, pending ? 'clock' : 'check', pending ? `${pending} aguardando revisão` : 'tudo revisado', 'data-act="go" data-v="registros" style="cursor:pointer"')}
-      ${statCard('c-cyan', 'clock', 'Horas hoje', fmtMin(sumMin(todayLogs)), doneToday, 'check', `${doneToday} tarefa(s) concluída(s) hoje`)}
+      ${statCard('c-orange', 'scissors', 'Atendimentos hoje', todayList.length, todayList.length, 'check', fmtBRL(sumPrice(todayList)) + ' faturado', 'data-act="go" data-v="atendimentos" style="cursor:pointer"')}
+      ${statCard('c-green', 'clock', 'Trabalhando agora', plural(working.length, 'barbeiro', 'barbeiros'), online, 'check', `${online} online agora`, 'data-act="go" data-v="ponto" style="cursor:pointer"')}
+      ${statCard('c-purple', 'target', 'Meta da equipe', pct + '%', hit, hit ? 'award' : 'target', `${todayList.length} de ${goal} · ${hit} bateu`)}
+      ${statCard('c-cyan', 'chart', 'No mês', monthList.length, monthList.length, 'check', fmtBRL(sumPrice(monthList)), 'data-act="go" data-v="relatorios" style="cursor:pointer"')}
     </div>
     <div class="card chart-card">
-      <div class="card-h"><h3>Produtividade da equipe · 7 dias</h3>
-        <div class="seg">${metricSeg.map(([k, l]) => `<button class="${S.dashMetric === k ? 'on' : ''}" data-act="dashMetric" data-k="${k}">${l}</button>`).join('')}</div></div>
-      ${barChart(last7(), S.dashMetric)}
+      <div class="card-h"><h3>Últimos 7 dias</h3>
+        <div class="seg">${[['qtd', 'Atendimentos'], ['valor', 'Faturamento']].map(([k, l]) => `<button class="${S.dashMetric === k ? 'on' : ''}" data-act="dashMetric" data-k="${k}">${l}</button>`).join('')}</div></div>
+      ${barChart(last7(''), S.dashMetric)}
     </div>
     <div class="right">
       <div class="card">
-        <div class="card-h"><h3>Destaques da semana</h3><button class="more" data-act="go" data-v="relatorios">${ic('more')}</button></div>
+        <div class="card-h"><h3>Meta de hoje</h3><button class="more" data-act="go" data-v="relatorios">${ic('more')}</button></div>
         <div class="hero">
           <div class="hero-trophy">${ic('award')}</div>
           <div class="hero-body">
-            ${top && top.min ? `${avatar(top.u, 'lg')}<div><small>Operador destaque</small><b>${esc(top.u.name)}</b><small>${fmtMin(top.min)} · ${plural(top.done, 'tarefa concluída', 'tarefas concluídas')}</small></div>`
-              : `<div><small>Sem registros na semana</small><b>Os destaques aparecem aqui</b></div>`}
+            ${top && top.n ? `${avatar(top.u, 'lg')}<div><small>Destaque de hoje</small><b>${esc(top.u.name)}</b><small>${plural(top.n, 'atendimento', 'atendimentos')} · ${top.m} no mês</small></div>`
+              : `<div><small>Nenhum atendimento hoje</small><b>O destaque aparece aqui</b></div>`}
           </div>
-          <div class="hero-strip"><span>Veja o relatório completo da equipe</span><button class="go" data-act="go" data-v="relatorios">${ic('arrow')}</button></div>
+          <div class="hero-strip"><span>Relatório do mês</span><button class="go" data-act="go" data-v="relatorios">${ic('arrow')}</button></div>
         </div>
         <div class="rank">
-          ${rank.slice(0, 5).map((r, i) => `<div class="rank-row"><span class="pos">${i + 1}º</span>${avatar(r.u, 'sm')}<span class="nm">${esc(r.u.name)}<small>${plural(r.n, 'registro', 'registros')}</small></span><span class="h">${fmtMin(r.min)}</span></div>`).join('') || '<small style="color:var(--muted)">Nenhum operador cadastrado.</small>'}
+          ${rows.map((r) => `<div class="meta-row">${avatar(r.u, 'sm')}<div class="nm"><div style="display:flex;justify-content:space-between;gap:6px;font-size:13px"><b style="font-weight:500">${esc(r.u.name)} ${r.sh ? '<span class="dot-on" title="Em expediente"></span>' : ''}</b><span style="font-weight:600;color:${r.n >= metaDia(r.u) ? 'var(--green)' : 'var(--accent)'}">${r.n}/${metaDia(r.u)}</span></div>${progress(r.n, metaDia(r.u))}<small style="color:var(--muted);font-size:11px">${r.first ? `Entrada ${hm(r.first.in)}${r.sh ? '' : ' · encerrado'}` : 'Ainda não entrou hoje'}</small></div></div>`).join('') || '<small style="color:var(--muted)">Nenhum barbeiro cadastrado.</small>'}
         </div>
       </div>
-      <div class="card">
-        <div class="card-h"><h3>Atividade recente</h3></div>
-        <div class="feed">${feedHtml(12)}</div>
-      </div>
+      <div class="card"><div class="card-h"><h3>Pagamentos de hoje</h3></div>${todayList.length ? payBreakdown(todayList) : emptyBox('dollar', 'Sem pagamentos hoje.')}</div>
+      <div class="card"><div class="card-h"><h3>Atividade recente</h3></div><div class="feed">${feedHtml(10)}</div></div>
     </div>
     <div class="card full">
-      <div class="card-h"><h3>Status das tarefas</h3>
-        <div class="seg">${[['abertas', 'Em aberto'], ['todas', 'Todas'], ['concluidas', 'Concluídas']].map(([k, l]) => `<button class="${S.dashTab === k ? 'on' : ''}" data-act="dashTab" data-k="${k}">${l}</button>`).join('')}</div></div>
-      ${taskTable(db.tasks.filter((x) => S.dashTab === 'todas' || (S.dashTab === 'abertas' ? isOpen(x) : x.status === 'concluida')).slice(0, 12))}
+      <div class="card-h"><h3>Últimos atendimentos</h3><button class="btn sm" data-act="go" data-v="atendimentos">Ver todos ${ic('arrow')}</button></div>
+      ${todayList.length ? atendTable(todayList.slice().sort((a, b) => b.at - a.at).slice(0, 10), { showDate: false }) : emptyBox('scissors', 'Nenhum atendimento hoje.')}
     </div>
   </div>`;
 }
 function feedHtml(n) {
   const items = db.activity.slice(0, n);
   if (!items.length) return '<small style="color:var(--muted)">Nada por aqui ainda.</small>';
-  return items.map((a) => { const u = userById(a.userId); return `<div class="feed-item">${u ? avatar(u, 'sm') : '<span class="feed-dot"></span>'}<div><b>${esc(u ? u.name.split(' ')[0] : 'Sistema')}</b> ${esc(a.text)}<div class="t">${ago(a.at)}</div></div></div>`; }).join('');
-}
-const STATUS_T = { pendente: 'Pendente', andamento: 'Em andamento', concluida: 'Concluída', cancelada: 'Cancelada' };
-const PRIO_T = { alta: 'Alta', media: 'Média', baixa: 'Baixa' };
-const LOG_T = { enviado: 'Aguardando', aprovado: 'Aprovado', ajustar: 'Ajustar' };
-function statusChip(t) { return isLate(t) ? `<span class="chip atrasada">Atrasada</span>` : `<span class="chip ${t.status}">${STATUS_T[t.status]}</span>`; }
-function svcLabel(id) { const s = svcById(id); return s ? `<span class="svc-dot" style="background:${esc(s.color)}"></span>${esc(s.name)}` : '<span style="color:var(--muted)">—</span>'; }
-function taskTable(list) {
-  if (!list.length) return emptyBox('clipboard', 'Nenhuma tarefa aqui.');
-  const chefe = me.role === 'chefe';
-  return `<div class="tbl-wrap"><table>
-    <thead><tr><th>Tarefa</th><th>Serviço</th>${chefe ? '<th>Operador</th>' : ''}<th>Prioridade</th><th>Prazo</th><th>Status</th><th></th></tr></thead>
-    <tbody>${list.map((t) => { const u = userById(t.assignedTo); return `<tr>
-      <td><b style="font-weight:500">${esc(t.title)}</b>${t.desc ? `<br><small style="color:var(--muted)">${esc(t.desc.slice(0, 60))}${t.desc.length > 60 ? '…' : ''}</small>` : ''}</td>
-      <td>${svcLabel(t.serviceId)}</td>
-      ${chefe ? `<td>${u ? `<div class="person">${avatar(u, 'sm')}${esc(u.name)}</div>` : '<span style="color:var(--muted)">Sem responsável</span>'}</td>` : ''}
-      <td><span class="chip ${t.priority}">${PRIO_T[t.priority]}</span></td>
-      <td>${fmtDate(t.due)}</td>
-      <td>${statusChip(t)}</td>
-      <td><div class="row-actions">
-        <button data-act="openTask" data-id="${t.id}" title="Abrir">${ic('arrow')}</button>
-        ${chefe ? `<button data-act="editTask" data-id="${t.id}" title="Editar">${ic('edit')}</button>` : ''}
-      </div></td></tr>`; }).join('')}</tbody></table></div>`;
+  return items.map((a) => { const u = userById(a.userId); return `<div class="feed-item">${u ? avatar(u, 'sm') : '<span class="feed-dot"></span>'}<div><b>${esc(u ? firstName(u) : 'Sistema')}</b> ${esc(a.text)}<div class="t">${ago(a.at)}</div></div></div>`; }).join('');
 }
 
-/* ---------- PAINEL (operador) ---------- */
-function painelHtml() {
-  const t = today();
-  const mine = db.tasks.filter((x) => x.assignedTo === me.id);
-  const open = mine.filter(isOpen).sort(sortTasks);
-  const myLogs = db.logs.filter((l) => l.userId === me.id);
-  const todayLogs = myLogs.filter((l) => l.date === t).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
-  const weekMin = sumMin(myLogs.filter((l) => l.date >= addDays(t, -6)));
-  const toFix = myLogs.filter((l) => l.status === 'ajustar').length;
-  const timer = db.timers[me.id];
+/* ---------- ATENDIMENTOS ---------- */
+function atRangeKey() {
+  const { from, to } = S.atFilter; const t = today();
+  if (from === t && to === t) return 'hoje';
+  if (from === addDays(t, -1) && to === addDays(t, -1)) return 'ontem';
+  if (from === addDays(t, -6) && to === t) return '7';
+  if (from === monthStart() && to === t) return 'mes';
+  return '';
+}
+function filteredAtend() {
+  const f = S.atFilter;
+  return atendOf(me.role === 'chefe' ? f.op : me.id, f.from, f.to).filter((a) => (!f.svc || a.serviceId === f.svc) && (!f.pay || a.pay === f.pay)).sort((a, b) => b.at - a.at);
+}
+function atendimentosHtml() {
+  const chefe = me.role === 'chefe';
+  const f = S.atFilter;
+  const list = filteredAtend();
+  const bySvc = db.services.map((s) => ({ s, n: list.filter((a) => a.serviceId === s.id).length })).filter((x) => x.n);
   return `
-  <div class="page-title"><div><h1>Olá, ${esc(me.name.split(' ')[0])} 👋</h1><p>${fmtLong(t)} · organize o que você fez hoje</p></div>
-    <div class="toolbar"><button class="btn primary" data-act="newLog">${ic('plus')} Registrar atividade</button></div></div>
-  <div class="op-grid">
-    ${statCard('c-orange', 'clipboard', 'Tarefas abertas', plural(open.length, 'tarefa', 'tarefas'), open.filter(isLate).length, open.some(isLate) ? 'alert' : 'check', 'para você', 'data-act="go" data-v="tarefas" style="cursor:pointer"')}
-    ${statCard('c-green', 'clock', 'Horas hoje', fmtMin(sumMin(todayLogs)), todayLogs.length, 'check', `meta ${db.settings.dailyGoal}h`)}
-    ${statCard('c-purple', 'chart', 'Horas na semana', fmtMin(weekMin), mine.filter((x) => x.status === 'concluida').length, 'check', 'últimos 7 dias')}
-    ${statCard('c-cyan', 'file', 'Para ajustar', plural(toFix, 'registro', 'registros'), toFix, toFix ? 'alert' : 'check', toFix ? 'o chefe pediu ajuste' : 'tudo certo', 'data-act="go" data-v="registros" style="cursor:pointer"')}
+  <div class="page-title"><div><h1>${chefe ? 'Atendimentos' : 'Meus atendimentos'}</h1><p>Serviço, forma de pagamento, data e hora</p></div>
+    <div class="toolbar">
+      <button class="btn" data-act="exportAtend">${ic('download')} Excel</button>
+      ${chefe ? `<button class="btn primary" data-act="manualAtend">${ic('plus')} Lançar</button>` : `<button class="btn primary" data-act="go" data-v="inicio">${ic('scissors')} Atender</button>`}
+    </div></div>
+  <div class="card filters"><div class="toolbar">
+    <div class="seg">${[['hoje', 'Hoje'], ['ontem', 'Ontem'], ['7', '7 dias'], ['mes', 'Mês']].map(([k, l]) => `<button class="${atRangeKey() === k ? 'on' : ''}" data-act="atRange" data-k="${k}">${l}</button>`).join('')}</div>
+    <input type="date" class="input" style="width:auto" data-ch="atFrom" value="${f.from}"><input type="date" class="input" style="width:auto" data-ch="atTo" value="${f.to}">
+    ${chefe ? `<select class="input" style="width:auto" data-ch="atOp"><option value="">Barbeiros</option>${db.users.map((u) => `<option value="${u.id}" ${f.op === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>` : ''}
+    <select class="input" style="width:auto" data-ch="atSvc"><option value="">Serviços</option>${db.services.map((s) => `<option value="${s.id}" ${f.svc === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+    <select class="input" style="width:auto" data-ch="atPay"><option value="">Pagamentos</option>${Object.entries(PAY).map(([k, p]) => `<option value="${k}" ${f.pay === k ? 'selected' : ''}>${p.label}</option>`).join('')}</select>
+  </div></div>
+  <div class="summary-chips">
+    <div class="sum-chip main"><small>Total</small><b>${list.length}</b><small>${fmtBRL(sumPrice(list))}</small></div>
+    ${Object.entries(PAY).map(([k, p]) => { const l = list.filter((a) => a.pay === k); return l.length ? `<div class="sum-chip" style="--c:${p.color}"><small>${p.label}</small><b>${l.length}</b><small>${fmtBRL(sumPrice(l))}</small></div>` : ''; }).join('')}
+    ${bySvc.map((x) => `<div class="sum-chip" style="--c:${esc(x.s.color)}"><small>${esc(x.s.emoji || '')} ${esc(x.s.name)}</small><b>${x.n}</b></div>`).join('')}
   </div>
-  <div class="two-col" style="margin-bottom:20px">
-    <div class="card timer-card">
-      <div class="card-h"><h3>Cronômetro de trabalho</h3>${ic('clock')}</div>
-      ${timer ? `
-        <div style="font-size:12px;opacity:.85">${svcById(timer.serviceId)?.name ? esc(svcById(timer.serviceId).name) + ' · ' : ''}${timer.taskId && taskById(timer.taskId) ? esc(taskById(timer.taskId).title) : 'Atividade livre'}</div>
-        <div class="timer-big" data-since="${timer.start}">00:00:00</div>
-        ${timer.desc ? `<p style="font-size:13px;opacity:.9;margin-bottom:14px">${esc(timer.desc)}</p>` : ''}
-        <div class="toolbar"><button class="btn" data-act="timerStop">${ic('stop')} Parar e registrar</button><button class="btn ghost" data-act="timerCancel">Descartar</button></div>`
-      : `
-        <div class="timer-big">00:00:00</div>
-        <div class="grid2">
-          <select class="input" id="tmSvc"><option value="">Serviço…</option>${db.services.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
-          <select class="input" id="tmTask"><option value="">Tarefa (opcional)…</option>${open.map((x) => `<option value="${x.id}">${esc(x.title)}</option>`).join('')}</select>
-        </div>
-        <input class="input" id="tmDesc" placeholder="O que você vai fazer?" style="margin:12px 0">
-        <button class="btn" data-act="timerStart">${ic('play')} Iniciar</button>`}
-    </div>
-    <div class="card">
-      <div class="card-h"><h3>Próximas tarefas</h3><button class="more" data-act="go" data-v="tarefas">${ic('more')}</button></div>
-      ${open.length ? open.slice(0, 5).map((x) => `
-        <div class="log-item" style="cursor:pointer" data-act="openTask" data-id="${x.id}">
-          <div class="log-time"><b>${x.due ? parseISO(x.due).getDate() : '—'}</b><small>${x.due ? MESES[parseISO(x.due).getMonth()].slice(0, 3) : 'sem prazo'}</small></div>
-          <div class="log-body"><div class="top"><b style="font-weight:600">${esc(x.title)}</b>${statusChip(x)}<span class="chip ${x.priority}">${PRIO_T[x.priority]}</span></div><p style="color:var(--muted);font-size:12px">${svcLabel(x.serviceId)}</p></div>
-        </div>`).join('') : emptyBox('checksq', 'Nenhuma tarefa aberta. 🎉')}
-    </div>
-  </div>
-  <div class="two-col">
-    <div class="card">
-      <div class="card-h"><h3>O que eu fiz hoje</h3><button class="btn sm" data-act="newLog">${ic('plus')} Adicionar</button></div>
-      ${todayLogs.length ? todayLogs.map(logItem).join('') : emptyBox('file', 'Nenhum registro hoje. Use o cronômetro ou “Registrar atividade”.')}
-    </div>
-    <div class="card">
-      <div class="card-h"><h3>Minha semana</h3></div>
-      ${barChart(last7((l) => l.userId === me.id), 'horas')}
-    </div>
+  <div class="card">${list.length ? atendTable(list, { showUser: chefe }) : emptyBox('scissors', 'Nenhum atendimento neste período.')}</div>`;
+}
+
+/* ---------- PONTO ---------- */
+const shiftIn = (list) => list.length ? list.map((s) => hm(s.in)).join('<br>') : '—';
+const shiftOut = (list) => list.length ? list.map((s) => s.out ? hm(s.out) + (s.closedBy === 'auto' ? ' <small style="color:var(--muted)">auto</small>' : '') : '<span class="chip aprovado">aberto</span>').join('<br>') : '—';
+function pontoChefeHtml() {
+  const d = S.pontoDate;
+  const ops = operators(true).filter((u) => u.active || dayShifts(u.id, d).length);
+  const from7 = addDays(d, -6);
+  return `
+  <div class="page-title"><div><h1>Ponto</h1><p>Entrada registrada ao abrir o sistema · fecha sozinho às ${esc(db.settings.closeTime)}</p></div>
+    <div class="toolbar"><button class="btn" data-act="exportPonto">${ic('download')} Excel</button></div></div>
+  <div class="card filters"><div class="toolbar">
+    <button class="btn sm" data-act="pontoDay" data-k="-1">${ic('back')}</button>
+    <input type="date" class="input" style="width:auto;flex:0 1 auto" data-ch="pontoDate" value="${d}" max="${today()}">
+    <button class="btn sm" data-act="pontoDay" data-k="1" ${d >= today() ? 'disabled' : ''} style="transform:scaleX(-1)">${ic('back')}</button>
+    <b style="margin-left:4px;font-weight:500">${DIAS[parseISO(d).getDay()]}, ${fmtLong(d)}</b>
+  </div></div>
+  <div class="card" style="margin-bottom:18px">${ops.length ? `<div class="tbl-wrap"><table class="rt">
+    <thead><tr><th>Barbeiro</th><th>Situação</th><th>Entrada</th><th>Saída</th><th>Tempo</th><th>Atendimentos</th><th></th></tr></thead>
+    <tbody>${ops.map((u) => {
+      const list = dayShifts(u.id, d); const open = list.find((s) => !s.out); const n = atendOf(u.id, d, d).length;
+      const st = open ? (isOnline(u) ? '<span class="chip aprovado">Online</span>' : '<span class="chip andamento">Em expediente</span>') : list.length ? '<span class="chip inativo">Encerrado</span>' : '<span class="chip ajustar">Não entrou</span>';
+      return `<tr><td class="full"><div class="person">${avatar(u, 'sm')}<div>${esc(u.name)}<small>${open ? 'visto ' + ago(open.lastSeen || open.in) : ''}</small></div></div></td>
+        <td data-label="Situação">${st}</td><td data-label="Entrada">${shiftIn(list)}</td><td data-label="Saída">${shiftOut(list)}</td>
+        <td data-label="Tempo"><b>${list.length ? (open ? `<span data-dur="${open.in}" data-base="${shiftsMin(list.filter((s) => s.out))}"></span>` : fmtMin(shiftsMin(list))) : '—'}</b></td>
+        <td data-label="Atendimentos">${n} / ${metaDia(u)}</td>
+        <td class="act"><div class="row-actions">${open ? `<button data-act="chefeEndShift" data-id="${open.id}" title="Encerrar agora">${ic('power')}</button>` : ''}${list.length ? `<button data-act="editShifts" data-u="${u.id}" title="Corrigir">${ic('edit')}</button>` : ''}</div></td></tr>`;
+    }).join('')}</tbody></table></div>` : emptyBox('clock', 'Nenhum barbeiro cadastrado.')}</div>
+  <div class="card"><div class="card-h"><h3>Últimos 7 dias</h3><small style="color:var(--muted)">${fmtDate(from7)} a ${fmtDate(d)}</small></div>
+    ${ops.length ? `<div class="tbl-wrap"><table class="rt"><thead><tr><th>Barbeiro</th><th>Dias</th><th>Horas</th><th>Média/dia</th><th>Entrada média</th><th>Atendimentos</th></tr></thead><tbody>
+    ${ops.map((u) => {
+      const list = db.shifts.filter((s) => s.userId === u.id && s.date >= from7 && s.date <= d);
+      const days = [...new Set(list.map((s) => s.date))];
+      const mins = shiftsMin(list);
+      const firsts = days.map((x) => { const dt = new Date(dayShifts(u.id, x)[0].in); return dt.getHours() * 60 + dt.getMinutes(); });
+      const avgIn = firsts.length ? Math.round(firsts.reduce((a, b) => a + b, 0) / firsts.length) : null;
+      return `<tr><td class="full"><div class="person">${avatar(u, 'sm')}${esc(u.name)}</div></td><td data-label="Dias">${days.length}</td><td data-label="Horas"><b>${fmtMin(mins)}</b></td><td data-label="Média/dia">${days.length ? fmtMin(mins / days.length) : '—'}</td><td data-label="Entrada média">${avgIn != null ? `${z(Math.floor(avgIn / 60))}:${z(avgIn % 60)}` : '—'}</td><td data-label="Atendimentos">${atendOf(u.id, from7, d).length}</td></tr>`;
+    }).join('')}</tbody></table></div>` : ''}
   </div>`;
 }
-const PRIO_ORDER = { alta: 0, media: 1, baixa: 2 };
-function sortTasks(a, b) {
-  return (isLate(b) - isLate(a)) || ((a.due || '9999') .localeCompare(b.due || '9999')) || (PRIO_ORDER[a.priority] - PRIO_ORDER[b.priority]);
+function pontoOpHtml() {
+  const t = today();
+  const sh = openShift(me.id);
+  const todayList = dayShifts(me.id, t);
+  const days = [...new Set(db.shifts.filter((s) => s.userId === me.id).map((s) => s.date))].sort().reverse().slice(0, 30);
+  return `
+  <div class="page-title"><div><h1>Meu ponto</h1><p>Entrada registrada ao entrar · fecha sozinho às ${esc(db.settings.closeTime)}</p></div></div>
+  <div class="two-col" style="margin-bottom:18px">
+    <div class="card timer-card">
+      <div class="card-h"><h3>Hoje</h3>${ic('clock')}</div>
+      ${sh ? `<div style="font-size:13px;opacity:.9">Você entrou às <b>${hm(sh.in)}</b></div>
+        <div class="timer-big" data-since="${sh.in}">00:00:00</div>
+        <button class="btn" data-act="endDay">${ic('power')} Encerrar expediente</button>`
+      : `<div class="timer-big">${fmtMin(shiftsMin(todayList))}</div><div style="font-size:13px;opacity:.9">${todayList.length ? 'Expediente encerrado.' : 'Você ainda não entrou hoje.'}</div>`}
+    </div>
+    <div class="card"><div class="card-h"><h3>Registros de hoje</h3></div>
+      ${todayList.length ? todayList.map((s) => `<div class="detail-row"><span>${ic('login')} Entrada ${hm(s.in)}</span><span>${s.out ? `Saída ${hm(s.out)}${s.closedBy === 'auto' ? ' (auto)' : ''}` : 'em andamento'}</span></div>`).join('') : emptyBox('clock', 'Nada hoje.')}
+    </div>
+  </div>
+  <div class="card"><div class="card-h"><h3>Histórico</h3></div>
+    ${days.length ? `<div class="tbl-wrap"><table class="rt"><thead><tr><th>Dia</th><th>Entrada</th><th>Saída</th><th>Tempo</th><th>Atendimentos</th></tr></thead><tbody>
+      ${days.map((d) => { const list = dayShifts(me.id, d); return `<tr><td class="full"><b style="font-weight:500">${DIAS[parseISO(d).getDay()]}, ${fmtDate(d)}</b></td><td data-label="Entrada">${shiftIn(list)}</td><td data-label="Saída">${shiftOut(list)}</td><td data-label="Tempo"><b>${fmtMin(shiftsMin(list))}</b></td><td data-label="Atendimentos">${atendOf(me.id, d, d).length}</td></tr>`; }).join('')}
+    </tbody></table></div>` : emptyBox('clock', 'Sem histórico ainda.')}
+  </div>`;
+}
+
+/* ---------- AVISOS ---------- */
+function avisosHtml() {
+  const list = myNotifs();
+  const lr = lastRead();
+  const chefe = me.role === 'chefe';
+  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  const html = `
+  <div class="page-title"><div><h1>Avisos</h1><p>${chefe ? 'Entradas, saídas, metas batidas e tarefas da equipe' : 'Recados do chefe, tarefas e metas'}</p></div>
+    <div class="toolbar">${chefe ? `<button class="btn primary" data-act="composeNotif">${ic('send')} Enviar aviso</button>` : ''}</div></div>
+  ${perm !== 'granted' ? `<div class="card" style="margin-bottom:18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+    <div class="stat-ic" style="background:var(--accent-soft);color:var(--accent);width:44px;height:44px;border-radius:14px;display:grid;place-items:center">${ic('bell')}</div>
+    <div style="flex:1;min-width:200px"><b>Receba os avisos no celular</b><br><small style="color:var(--muted)">${perm === 'unsupported' ? 'No iPhone, adicione o sistema à Tela de Início (Compartilhar › Adicionar à Tela de Início) e abra pelo ícone para ativar.' : perm === 'denied' ? 'As notificações estão bloqueadas. Libere nas configurações do navegador para este site.' : 'Ative para receber alertas mesmo com o sistema em segundo plano.'}</small></div>
+    ${perm === 'default' ? `<button class="btn primary" data-act="enableNotif">${ic('bell')} Ativar</button>` : ''}
+  </div>` : ''}
+  <div class="card">${list.length ? list.map((n) => { const [i, c] = NOTIF_STYLE[n.kind] || NOTIF_STYLE.msg; const from = userById(n.from); return `<div class="notif ${n.at > lr ? 'unread' : ''}"><div class="nic" style="--c:${c}">${ic(i)}</div><div style="flex:1;min-width:0"><b>${esc(n.title)}</b>${n.body ? `<p>${esc(n.body)}</p>` : ''}<small>${ago(n.at)}${from && n.kind === 'msg' ? ' · de ' + esc(from.name) : ''}</small></div></div>`; }).join('') : emptyBox('bell', 'Nenhum aviso por enquanto.')}</div>`;
+  setTimeout(() => { if (me && S.view === 'avisos') { localStorage.setItem('gestao.read.' + me.id, String(Date.now())); const b = $('.icon-btn .dot'); if (b) b.remove(); } }, 1500);
+  return html;
 }
 
 /* ---------- TAREFAS ---------- */
+const STATUS_T = { pendente: 'Pendente', andamento: 'Em andamento', concluida: 'Concluída', cancelada: 'Cancelada' };
+const PRIO_T = { alta: 'Alta', media: 'Média', baixa: 'Baixa' };
+const PRIO_ORDER = { alta: 0, media: 1, baixa: 2 };
+function statusChip(t) { return isLate(t) ? `<span class="chip atrasada">Atrasada</span>` : `<span class="chip ${t.status}">${STATUS_T[t.status]}</span>`; }
+function sortTasks(a, b) { return (isLate(b) - isLate(a)) || ((a.due || '9999').localeCompare(b.due || '9999')) || (PRIO_ORDER[a.priority] - PRIO_ORDER[b.priority]); }
+function taskTable(list) {
+  if (!list.length) return emptyBox('clipboard', 'Nenhuma tarefa aqui.');
+  const chefe = me.role === 'chefe';
+  return `<div class="tbl-wrap"><table class="rt">
+    <thead><tr><th>Tarefa</th>${chefe ? '<th>Responsável</th>' : ''}<th>Prioridade</th><th>Prazo</th><th>Status</th><th></th></tr></thead>
+    <tbody>${list.map((t) => { const u = userById(t.assignedTo); return `<tr>
+      <td class="full"><b style="font-weight:500">${esc(t.title)}</b>${t.desc ? `<br><small style="color:var(--muted)">${esc(t.desc.slice(0, 60))}</small>` : ''}</td>
+      ${chefe ? `<td data-label="Responsável">${u ? `<div class="person">${avatar(u, 'sm')}${esc(u.name)}</div>` : '<span style="color:var(--muted)">—</span>'}</td>` : ''}
+      <td data-label="Prioridade"><span class="chip ${t.priority}">${PRIO_T[t.priority]}</span></td><td data-label="Prazo">${fmtDate(t.due)}</td><td data-label="Status">${statusChip(t)}</td>
+      <td class="act"><div class="row-actions"><button data-act="openTask" data-id="${t.id}" title="Abrir">${ic('arrow')}</button></div></td></tr>`; }).join('')}</tbody></table></div>`;
+}
 function filteredTasks() {
-  const f = S.taskFilter;
-  const q = f.q.trim().toLowerCase();
-  return db.tasks.filter((t) => (me.role === 'chefe' || t.assignedTo === me.id)
-    && (!q || (t.title + ' ' + (t.desc || '')).toLowerCase().includes(q))
-    && (!f.op || (f.op === 'none' ? !t.assignedTo : t.assignedTo === f.op))
-    && (!f.svc || t.serviceId === f.svc)
-    && (!f.prio || t.priority === f.prio)).sort(sortTasks);
+  const f = S.taskFilter; const q = f.q.trim().toLowerCase();
+  return db.tasks.filter((t) => (me.role === 'chefe' || t.assignedTo === me.id) && (!q || (t.title + ' ' + (t.desc || '')).toLowerCase().includes(q)) && (!f.op || (f.op === 'none' ? !t.assignedTo : t.assignedTo === f.op)) && (!f.prio || t.priority === f.prio)).sort(sortTasks);
 }
 function tarefasHtml() {
   const chefe = me.role === 'chefe';
@@ -538,210 +797,128 @@ function tarefasHtml() {
   const list = filteredTasks();
   const cols = [['pendente', 'Pendentes'], ['andamento', 'Em andamento'], ['concluida', 'Concluídas']];
   return `
-  <div class="page-title"><div><h1>${chefe ? 'Tarefas da equipe' : 'Minhas tarefas'}</h1><p>${chefe ? 'Crie, distribua e acompanhe as tarefas de cada operador' : 'O que o chefe distribuiu para você'}</p></div>
+  <div class="page-title"><div><h1>Tarefas</h1><p>${chefe ? 'Limpeza, reposição, recados… distribua para a equipe' : 'O que o chefe pediu para você'}</p></div>
     <div class="toolbar">
       <div class="seg"><button class="${S.taskMode === 'kanban' ? 'on' : ''}" data-act="taskMode" data-k="kanban">Quadro</button><button class="${S.taskMode === 'lista' ? 'on' : ''}" data-act="taskMode" data-k="lista">Lista</button></div>
       ${chefe ? `<button class="btn primary" data-act="newTask">${ic('plus')} Nova tarefa</button>` : ''}
     </div></div>
-  <div class="card" style="margin-bottom:20px;padding:14px 16px">
-    <div class="toolbar">
-      <div class="search">${ic('search')}<input class="input" id="tfQ" data-in="taskQ" placeholder="Buscar tarefa…" value="${esc(f.q)}"></div>
-      ${chefe ? `<select class="input" style="width:auto" data-ch="taskOp"><option value="">Todos os operadores</option><option value="none" ${f.op === 'none' ? 'selected' : ''}>Sem responsável</option>${operators(true).map((u) => `<option value="${u.id}" ${f.op === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>` : ''}
-      <select class="input" style="width:auto" data-ch="taskSvc"><option value="">Todos os serviços</option>${db.services.map((s) => `<option value="${s.id}" ${f.svc === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
-      <select class="input" style="width:auto" data-ch="taskPrio"><option value="">Qualquer prioridade</option>${Object.entries(PRIO_T).map(([k, l]) => `<option value="${k}" ${f.prio === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-    </div>
-  </div>
+  <div class="card filters"><div class="toolbar">
+    <div class="search">${ic('search')}<input class="input" id="tfQ" data-in="taskQ" placeholder="Buscar tarefa…" value="${esc(f.q)}"></div>
+    ${chefe ? `<select class="input" style="width:auto" data-ch="taskOp"><option value="">Todos</option><option value="none" ${f.op === 'none' ? 'selected' : ''}>Sem responsável</option>${db.users.map((u) => `<option value="${u.id}" ${f.op === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>` : ''}
+    <select class="input" style="width:auto" data-ch="taskPrio"><option value="">Prioridade</option>${Object.entries(PRIO_T).map(([k, l]) => `<option value="${k}" ${f.prio === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+  </div></div>
   ${S.taskMode === 'kanban' ? `<div class="kanban">${cols.map(([st, l]) => {
     const items = list.filter((t) => t.status === st);
-    return `<div class="kcol"><div class="kcol-h">${l}<span>${items.length}</span></div>
-      ${items.map(kcard).join('') || `<div class="empty" style="padding:20px">${st === 'concluida' ? 'Nada concluído ainda' : 'Vazio'}</div>`}
-      ${st === 'pendente' && chefe ? `<button class="btn sm block" data-act="newTask">${ic('plus')} Adicionar</button>` : ''}
-    </div>`;
+    return `<div class="kcol"><div class="kcol-h">${l}<span>${items.length}</span></div>${items.map(kcard).join('') || '<div class="empty" style="padding:20px">Vazio</div>'}${st === 'pendente' && chefe ? `<button class="btn sm block" data-act="newTask">${ic('plus')} Adicionar</button>` : ''}</div>`;
   }).join('')}</div>` : `<div class="card">${taskTable(list)}</div>`}`;
 }
 function kcard(t) {
   const u = userById(t.assignedTo);
-  const s = svcById(t.serviceId);
   const comments = (t.comments || []).length;
-  return `<div class="kcard" data-act="openTask" data-id="${t.id}" style="border-left-color:${s ? esc(s.color) : 'transparent'}">
+  return `<div class="kcard" data-act="openTask" data-id="${t.id}" style="border-left-color:${t.priority === 'alta' ? 'var(--accent)' : t.priority === 'media' ? 'var(--yellow)' : 'var(--cyan)'}">
     <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:6px"><span class="chip ${t.priority}">${PRIO_T[t.priority]}</span>${isLate(t) ? '<span class="chip atrasada">Atrasada</span>' : ''}</div>
-    <b>${esc(t.title)}</b>
-    ${t.desc ? `<p>${esc(t.desc.slice(0, 90))}${t.desc.length > 90 ? '…' : ''}</p>` : ''}
-    <div class="kcard-foot">
-      <span class="d ${isLate(t) ? 'late' : ''}">${ic('calendar')} ${t.due ? fmtDate(t.due) : 'Sem prazo'}</span>
-      ${comments ? `<span class="d">${ic('msg')} ${comments}</span>` : ''}
-      ${me.role === 'chefe' ? (u ? avatar(u, 'sm') : '<span>—</span>') : (s ? `<span>${esc(s.name)}</span>` : '')}
-    </div>
+    <b>${esc(t.title)}</b>${t.desc ? `<p>${esc(t.desc.slice(0, 90))}</p>` : ''}
+    <div class="kcard-foot"><span class="d ${isLate(t) ? 'late' : ''}">${ic('calendar')} ${t.due ? fmtDate(t.due) : 'Sem prazo'}</span>${comments ? `<span class="d">${ic('msg')} ${comments}</span>` : ''}${me.role === 'chefe' ? (u ? avatar(u, 'sm') : '<span>—</span>') : ''}</div>
   </div>`;
 }
 
-/* ---------- REGISTROS ---------- */
-function logItem(l) {
-  const u = userById(l.userId);
-  const s = svcById(l.serviceId);
-  const t = taskById(l.taskId);
-  const chefe = me.role === 'chefe';
-  const canEdit = chefe || (l.userId === me.id && l.status !== 'aprovado');
-  const rev = userById(l.reviewedBy);
-  return `<div class="log-item">
-    <div class="log-time"><b>${l.start || '—'}</b><small>${fmtMin(l.minutes)}</small></div>
-    <div class="log-body">
-      <div class="top">
-        ${chefe ? `<div class="person">${avatar(u, 'sm')}<b style="font-weight:600">${esc(u?.name || 'Removido')}</b></div>` : ''}
-        ${s ? `<span class="chip plain" style="background:${esc(s.color)}1A;color:${esc(s.color)}">${esc(s.name)}</span>` : ''}
-        <span class="chip ${l.status}">${LOG_T[l.status]}</span>
-        ${chefe || S.view === 'registros' ? `<small style="color:var(--muted)">${fmtDate(l.date)}${l.start && l.end ? ` · ${l.start}–${l.end}` : ''}</small>` : ''}
-        <div class="row-actions" style="margin-left:auto">
-          ${chefe && l.status !== 'aprovado' ? `<button data-act="approveLog" data-id="${l.id}" title="Aprovar">${ic('check')}</button>` : ''}
-          ${chefe ? `<button data-act="reviewLog" data-id="${l.id}" title="Revisar / comentar">${ic('msg')}</button>` : ''}
-          ${canEdit ? `<button data-act="editLog" data-id="${l.id}" title="Editar">${ic('edit')}</button>` : ''}
-          ${canEdit ? `<button data-act="delLog" data-id="${l.id}" title="Excluir">${ic('trash')}</button>` : ''}
-        </div>
-      </div>
-      <p>${esc(l.description)}</p>
-      ${t ? `<small style="color:var(--muted)">${ic('clipboard')} Tarefa: <a href="#" data-act="openTask" data-id="${t.id}" style="color:var(--accent)">${esc(t.title)}</a></small>` : ''}
-      ${l.bossNote ? `<div class="note ${l.status === 'aprovado' ? 'ok' : ''}"><b>${esc(rev?.name?.split(' ')[0] || 'Chefe')}:</b> ${esc(l.bossNote)}</div>` : ''}
-    </div>
-  </div>`;
-}
-function registrosHtml() {
-  const chefe = me.role === 'chefe';
-  const f = S.logFilter;
-  const list = db.logs.filter((l) => (chefe || l.userId === me.id)
-    && (!f.op || l.userId === f.op) && (!f.status || l.status === f.status)
-    && (!f.from || l.date >= f.from) && (!f.to || l.date <= f.to))
-    .sort((a, b) => b.date.localeCompare(a.date) || (b.start || '').localeCompare(a.start || ''));
-  const byDate = {};
-  list.forEach((l) => { (byDate[l.date] = byDate[l.date] || []).push(l); });
-  const waiting = list.filter((l) => l.status === 'enviado').length;
-  return `
-  <div class="page-title"><div><h1>${chefe ? 'Registros da equipe' : 'Meus registros'}</h1><p>${chefe ? 'Revise o que cada operador fez: aprove ou peça ajuste' : 'Tudo o que você fez, organizado por dia'}</p></div>
-    <div class="toolbar">
-      ${chefe && waiting ? `<button class="btn green" data-act="approveAll">${ic('check')} Aprovar ${waiting} visíveis</button>` : ''}
-      <button class="btn primary" data-act="newLog">${ic('plus')} ${chefe ? 'Lançar registro' : 'Registrar atividade'}</button>
-    </div></div>
-  <div class="card" style="margin-bottom:20px;padding:14px 16px">
-    <div class="toolbar">
-      ${chefe ? `<select class="input" style="width:auto" data-ch="logOp"><option value="">Todos os operadores</option>${db.users.map((u) => `<option value="${u.id}" ${f.op === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>` : ''}
-      <select class="input" style="width:auto" data-ch="logStatus"><option value="">Todos os status</option>${Object.entries(LOG_T).map(([k, l]) => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <label style="font-size:12px;color:var(--muted)">De</label><input type="date" class="input" style="width:auto" data-ch="logFrom" value="${f.from}">
-      <label style="font-size:12px;color:var(--muted)">até</label><input type="date" class="input" style="width:auto" data-ch="logTo" value="${f.to}">
-      <span style="margin-left:auto;font-size:12px;color:var(--muted)">${plural(list.length, 'registro', 'registros')} · ${fmtMin(sumMin(list))}</span>
-    </div>
-  </div>
-  ${Object.keys(byDate).length ? Object.entries(byDate).map(([d, logs]) => `
-    <div class="card" style="margin-bottom:16px">
-      <div class="card-h"><h3>${DIAS[parseISO(d).getDay()]}, ${fmtLong(d)}${d === today() ? ' · hoje' : ''}</h3><span class="chip plain" style="background:var(--soft);color:var(--muted)">${plural(logs.length, 'registro', 'registros')} · ${fmtMin(sumMin(logs))}</span></div>
-      ${logs.map(logItem).join('')}
-    </div>`).join('') : `<div class="card">${emptyBox('file', 'Nenhum registro neste período.')}</div>`}`;
-}
-
-/* ---------- EQUIPE (chefe) ---------- */
+/* ---------- EQUIPE ---------- */
 function equipeHtml() {
-  const f = S.teamFilter;
-  const q = f.q.trim().toLowerCase();
-  const from = addDays(today(), -6);
-  const list = db.users.filter((u) => (!q || (u.name + ' ' + (u.cargo || '')).toLowerCase().includes(q)) && (!f.role || u.role === f.role))
-    .sort((a, b) => (b.active - a.active) || (a.role === b.role ? a.name.localeCompare(b.name) : a.role === 'chefe' ? -1 : 1));
+  const q = S.teamFilter.q.trim().toLowerCase(); const t = today();
+  const list = operators(true).filter((u) => !q || (u.name + ' ' + (u.cargo || '')).toLowerCase().includes(q)).sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name));
   return `
-  <div class="page-title"><div><h1>Equipe</h1><p>Cadastre operadores e chefes. Cada pessoa entra com o próprio PIN.</p></div>
-    <div class="toolbar"><button class="btn primary" data-act="newUser">${ic('userplus')} Novo membro</button></div></div>
-  <div class="card" style="margin-bottom:20px;padding:14px 16px"><div class="toolbar">
-    <div class="search">${ic('search')}<input class="input" id="teamQ" data-in="teamQ" placeholder="Buscar pessoa…" value="${esc(f.q)}"></div>
-    <div class="seg">${[['', 'Todos'], ['operador', 'Operadores'], ['chefe', 'Chefes']].map(([k, l]) => `<button class="${f.role === k ? 'on' : ''}" data-act="teamRole" data-k="${k}">${l}</button>`).join('')}</div>
-  </div></div>
+  <div class="page-title"><div><h1>Equipe</h1><p>Barbeiros entram como <b>Operador</b> com a senha <b>${esc(db.settings.opCode)}</b> e escolhem o nome</p></div>
+    <div class="toolbar"><button class="btn primary" data-act="newUser">${ic('userplus')} Convidar barbeiro</button></div></div>
+  <div class="card filters"><div class="toolbar"><div class="search">${ic('search')}<input class="input" id="teamQ" data-in="teamQ" placeholder="Buscar barbeiro…" value="${esc(S.teamFilter.q)}"></div></div></div>
   <div class="team-grid">
     ${list.map((u) => {
-      const logs = db.logs.filter((l) => l.userId === u.id && l.date >= from);
-      const openT = db.tasks.filter((t) => t.assignedTo === u.id && isOpen(t)).length;
-      const done = db.tasks.filter((t) => t.assignedTo === u.id && t.status === 'concluida').length;
+      const n = atendOf(u.id, t, t).length, m = atendOf(u.id, monthStart(), t).length, sh = openShift(u.id);
       return `<div class="card member ${u.active ? '' : 'off'}">
-        <div class="member-top">${avatar(u, 'lg')}<div style="flex:1;min-width:0"><b>${esc(u.name)}${u.id === me.id ? ' <small>(você)</small>' : ''}</b><small>${esc(u.cargo || (u.role === 'chefe' ? 'Chefe' : 'Operador'))}</small></div>
-          <span class="role-tag ${u.role}">${u.role === 'chefe' ? 'Chefe' : 'Operador'}</span></div>
-        <div class="member-stats"><div><strong>${fmtHours(sumMin(logs))}</strong><small>7 dias</small></div><div><strong>${openT}</strong><small>abertas</small></div><div><strong>${done}</strong><small>concluídas</small></div></div>
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)">
-          <span class="chip ${u.active ? 'ativo' : 'inativo'}">${u.active ? 'Ativo' : 'Inativo'}</span>
-          <span>${u.lastLogin ? 'Último acesso ' + ago(u.lastLogin) : 'Nunca entrou'}</span>
-        </div>
+        <div class="member-top">${avatar(u, 'lg')}<div style="flex:1;min-width:0"><b>${esc(u.name)}</b><small>${esc(u.cargo || 'Barbeiro')}</small></div>
+          ${!u.active ? '<span class="chip inativo">Inativo</span>' : sh ? `<span class="chip aprovado">${isOnline(u) ? 'Online' : 'Trabalhando'}</span>` : ''}</div>
+        <div class="member-stats"><div><strong>${n}/${metaDia(u)}</strong><small>hoje</small></div><div><strong>${m}</strong><small>no mês</small></div><div><strong>${fmtHours(shiftsMin(dayShifts(u.id, t)))}</strong><small>ponto hoje</small></div></div>
         <div class="member-foot">
           <button class="btn sm" data-act="editUser" data-id="${u.id}">${ic('edit')} Editar</button>
-          <button class="btn sm" data-act="resetPin" data-id="${u.id}">${ic('key')} PIN</button>
-          ${u.role === 'operador' ? `<button class="btn sm" data-act="viewUser" data-id="${u.id}" title="Ver registros">${ic('file')}</button>` : ''}
+          <button class="btn sm" data-act="inviteUser" data-id="${u.id}">${ic('send')} Convite</button>
+          <button class="btn sm" data-act="viewUser" data-id="${u.id}" title="Atendimentos">${ic('list')}</button>
         </div>
       </div>`;
-    }).join('') || `<div class="card">${emptyBox('users', 'Ninguém encontrado.')}</div>`}
+    }).join('') || `<div class="card" style="grid-column:1/-1">${emptyBox('users', 'Nenhum barbeiro ainda. Toque em “Convidar barbeiro”.')}</div>`}
   </div>`;
 }
 
-/* ---------- SERVIÇOS (chefe) ---------- */
+/* ---------- SERVIÇOS ---------- */
 function servicosHtml() {
+  const list = db.services.slice().sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+  const missing = DEFAULT_SERVICES.some(([n]) => !db.services.some((s) => s.name.toLowerCase() === n.toLowerCase()));
   return `
-  <div class="page-title"><div><h1>Serviços</h1><p>Tipos de serviço usados nas tarefas e nos registros</p></div>
-    <div class="toolbar"><button class="btn primary" data-act="newSvc">${ic('plus')} Novo serviço</button></div></div>
-  <div class="card">${db.services.length ? `<div class="tbl-wrap"><table>
-    <thead><tr><th>Serviço</th><th>Descrição</th><th>Tarefas abertas</th><th>Registros</th><th>Horas (total)</th><th></th></tr></thead>
-    <tbody>${db.services.map((s) => {
-      const logs = db.logs.filter((l) => l.serviceId === s.id);
-      return `<tr><td>${svcLabel(s.id)}</td><td style="color:var(--muted)">${esc(s.desc || '—')}</td>
-        <td>${db.tasks.filter((t) => t.serviceId === s.id && isOpen(t)).length}</td><td>${logs.length}</td><td>${fmtMin(sumMin(logs))}</td>
-        <td><div class="row-actions"><button data-act="editSvc" data-id="${s.id}">${ic('edit')}</button><button data-act="delSvc" data-id="${s.id}">${ic('trash')}</button></div></td></tr>`;
-    }).join('')}</tbody></table></div>` : emptyBox('tag', 'Nenhum serviço cadastrado. Ex.: Atendimento, Manutenção, Instalação.')}</div>`;
+  <div class="page-title"><div><h1>Serviços</h1><p>Os botões que o barbeiro toca ao terminar um atendimento</p></div>
+    <div class="toolbar">${missing ? `<button class="btn" data-act="addDefaults">${ic('scissors')} Serviços padrão</button>` : ''}<button class="btn primary" data-act="newSvc">${ic('plus')} Novo serviço</button></div></div>
+  <div class="card">${list.length ? `<div class="tbl-wrap"><table class="rt">
+    <thead><tr><th>Serviço</th><th>Preço</th><th>Botão</th><th>Hoje</th><th>No mês</th><th></th></tr></thead>
+    <tbody>${list.map((s, i) => `<tr>
+      <td class="full"><span class="svc-dot" style="background:${esc(s.color)}"></span>${esc(s.emoji || '')} <b style="font-weight:500">${esc(s.name)}</b></td>
+      <td data-label="Preço">${s.price ? fmtBRL(s.price) : '<span style="color:var(--accent)">definir</span>'}</td>
+      <td data-label="Botão">${s.active !== false ? '<span class="chip ativo">Aparece</span>' : '<span class="chip inativo">Escondido</span>'}</td>
+      <td data-label="Hoje">${db.atend.filter((a) => a.serviceId === s.id && a.date === today()).length}</td>
+      <td data-label="No mês">${db.atend.filter((a) => a.serviceId === s.id && a.date >= monthStart()).length}</td>
+      <td class="act"><div class="row-actions"><button data-act="moveSvc" data-id="${s.id}" data-k="-1" ${i === 0 ? 'disabled' : ''} title="Subir">${ic('up')}</button><button data-act="moveSvc" data-id="${s.id}" data-k="1" ${i === list.length - 1 ? 'disabled' : ''} title="Descer">${ic('down')}</button><button data-act="editSvc" data-id="${s.id}" title="Editar">${ic('edit')}</button></div></td></tr>`).join('')}</tbody></table></div>`
+    : emptyBox('tag', 'Nenhum serviço. Toque em “Serviços padrão”.')}</div>`;
 }
 
-/* ---------- RELATÓRIOS (chefe) ---------- */
+/* ---------- RELATÓRIOS ---------- */
 function reportRange() {
   const r = S.report; const t = today();
+  if (r.period === 'hoje') return [t, t];
   if (r.period === '7') return [addDays(t, -6), t];
   if (r.period === '30') return [addDays(t, -29), t];
-  if (r.period === 'mes') return [t.slice(0, 8) + '01', t];
+  if (r.period === 'mes') return [monthStart(), t];
   return [r.from || t, r.to || t];
 }
 function relatoriosHtml() {
   const r = S.report;
   const [from, to] = reportRange();
-  const logs = db.logs.filter((l) => l.date >= from && l.date <= to && (!r.op || l.userId === r.op));
-  const doneT = db.tasks.filter((t) => t.status === 'concluida' && t.doneAt && isoDate(new Date(t.doneAt)) >= from && isoDate(new Date(t.doneAt)) <= to && (!r.op || t.assignedTo === r.op));
-  const reviewed = logs.filter((l) => l.status !== 'enviado');
-  const approval = reviewed.length ? Math.round((logs.filter((l) => l.status === 'aprovado').length / reviewed.length) * 100) : 0;
-  const people = db.users.filter((u) => (!r.op || u.id === r.op) && (u.role === 'operador' || logs.some((l) => l.userId === u.id)));
-  const perUser = people.map((u) => {
-    const ul = logs.filter((l) => l.userId === u.id);
-    return { u, min: sumMin(ul), n: ul.length, ok: ul.filter((l) => l.status === 'aprovado').length, wait: ul.filter((l) => l.status === 'enviado').length, fix: ul.filter((l) => l.status === 'ajustar').length,
-      done: doneT.filter((t) => t.assignedTo === u.id).length, late: db.tasks.filter((t) => t.assignedTo === u.id && isLate(t)).length };
-  }).sort((a, b) => b.min - a.min);
-  const perSvc = [...db.services, { id: '', name: 'Sem serviço', color: '#C9CEDB' }].map((s) => ({ s, min: sumMin(logs.filter((l) => (l.serviceId || '') === s.id)) })).filter((x) => x.min).sort((a, b) => b.min - a.min);
-  const maxU = Math.max(1, ...perUser.map((x) => x.min));
-  const maxS = Math.max(1, ...perSvc.map((x) => x.min));
-  const kpi = (icon, cls, label, val) => `<div class="card kpi"><div class="kic" style="background:var(--${cls}-soft);color:var(--${cls === 'orange' ? 'accent' : cls})">${ic(icon)}</div><small>${label}</small><strong>${val}</strong></div>`;
+  const list = atendOf(r.op, from, to);
+  const shifts = db.shifts.filter((s) => s.date >= from && s.date <= to && (!r.op || s.userId === r.op));
+  const svcs = db.services.slice().sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+  const people = db.users.filter((u) => (!r.op || u.id === r.op) && (u.role === 'operador' || list.some((a) => a.userId === u.id)));
+  const per = people.map((u) => {
+    const ul = list.filter((a) => a.userId === u.id);
+    const us = shifts.filter((s) => s.userId === u.id);
+    const days = new Set(us.map((s) => s.date).concat(ul.map((a) => a.date))).size;
+    const goal = r.period === 'mes' ? metaMes(u) : metaDia(u) * Math.max(1, days);
+    return { u, n: ul.length, val: sumPrice(ul), mins: shiftsMin(us), days, goal, bySvc: svcs.map((s) => ul.filter((a) => a.serviceId === s.id).length), byPay: Object.keys(PAY).map((k) => ul.filter((a) => a.pay === k).length) };
+  }).sort((a, b) => b.n - a.n);
+  const perSvc = svcs.map((s) => ({ s, n: list.filter((a) => a.serviceId === s.id).length })).filter((x) => x.n).sort((a, b) => b.n - a.n);
+  const maxU = Math.max(1, ...per.map((x) => x.n)); const maxS = Math.max(1, ...perSvc.map((x) => x.n));
+  const workDays = per.reduce((s, x) => s + x.days, 0);
+  const kpi = (icon, cls, label, v) => `<div class="card kpi"><div class="kic" style="background:var(--${cls}-soft);color:var(--${cls === 'orange' ? 'accent' : cls})">${ic(icon)}</div><small>${label}</small><strong>${v}</strong></div>`;
   return `
   <div class="page-title"><div><h1>Relatórios</h1><p>${fmtDate(from)} até ${fmtDate(to)}</p></div>
-    <div class="toolbar"><button class="btn" data-act="exportCsv">${ic('download')} Exportar Excel (CSV)</button><button class="btn" data-act="print">${ic('printer')} Imprimir</button></div></div>
-  <div class="card" style="margin-bottom:20px;padding:14px 16px"><div class="toolbar">
-    <div class="seg">${[['7', '7 dias'], ['30', '30 dias'], ['mes', 'Este mês'], ['custom', 'Período']].map(([k, l]) => `<button class="${r.period === k ? 'on' : ''}" data-act="repPeriod" data-k="${k}">${l}</button>`).join('')}</div>
+    <div class="toolbar"><button class="btn" data-act="exportAtend" data-rep="1">${ic('download')} Atendimentos</button><button class="btn" data-act="exportPonto" data-rep="1">${ic('download')} Ponto</button><button class="btn" data-act="print">${ic('printer')}</button></div></div>
+  <div class="card filters"><div class="toolbar">
+    <div class="seg">${[['hoje', 'Hoje'], ['7', '7 dias'], ['mes', 'Este mês'], ['30', '30 dias'], ['custom', 'Período']].map(([k, l]) => `<button class="${r.period === k ? 'on' : ''}" data-act="repPeriod" data-k="${k}">${l}</button>`).join('')}</div>
     ${r.period === 'custom' ? `<input type="date" class="input" style="width:auto" data-ch="repFrom" value="${r.from}"><input type="date" class="input" style="width:auto" data-ch="repTo" value="${r.to}">` : ''}
-    <select class="input" style="width:auto" data-ch="repOp"><option value="">Toda a equipe</option>${db.users.map((u) => `<option value="${u.id}" ${r.op === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>
+    <select class="input" style="width:auto" data-ch="repOp"><option value="">Barbeiros</option>${db.users.map((u) => `<option value="${u.id}" ${r.op === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>
   </div></div>
   <div class="report-grid">
-    ${kpi('clock', 'orange', 'Horas registradas', fmtMin(sumMin(logs)))}
-    ${kpi('file', 'purple', 'Registros', logs.length)}
-    ${kpi('checksq', 'green', 'Tarefas concluídas', doneT.length)}
-    ${kpi('award', 'cyan', 'Taxa de aprovação', approval + '%')}
+    ${kpi('scissors', 'orange', 'Atendimentos', list.length)}
+    ${kpi('dollar', 'green', 'Faturamento', fmtBRL(sumPrice(list)))}
+    ${kpi('clock', 'purple', 'Horas trabalhadas', fmtMin(shiftsMin(shifts)))}
+    ${kpi('target', 'cyan', 'Média barbeiro/dia', workDays ? (list.length / workDays).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '—')}
   </div>
-  <div class="two-col" style="margin-bottom:20px">
-    <div class="card"><div class="card-h"><h3>Horas por operador</h3></div>
-      ${perUser.filter((x) => x.min).map((x) => `<div class="hbar"><span class="lbl">${esc(x.u.name)}</span><span class="track"><i style="width:${(x.min / maxU) * 100}%;background:${esc(x.u.color)}"></i></span><span class="v">${fmtMin(x.min)}</span></div>`).join('') || emptyBox('chart', 'Sem horas no período.')}
+  <div class="two-col" style="margin-bottom:18px">
+    <div class="card"><div class="card-h"><h3>Por barbeiro</h3></div>
+      ${per.filter((x) => x.n).map((x) => `<div class="hbar"><span class="lbl">${esc(x.u.name)}</span><span class="track"><i style="width:${(x.n / maxU) * 100}%;background:${esc(x.u.color)}"></i></span><span class="v">${x.n}</span></div>`).join('') || emptyBox('chart', 'Sem atendimentos.')}
     </div>
-    <div class="card"><div class="card-h"><h3>Horas por serviço</h3></div>
-      ${perSvc.map((x) => `<div class="hbar"><span class="lbl">${esc(x.s.name)}</span><span class="track"><i style="width:${(x.min / maxS) * 100}%;background:${esc(x.s.color)}"></i></span><span class="v">${fmtMin(x.min)}</span></div>`).join('') || emptyBox('tag', 'Sem horas no período.')}
-    </div>
+    <div class="card"><div class="card-h"><h3>Por forma de pagamento</h3></div>${list.length ? payBreakdown(list) : emptyBox('dollar', 'Sem pagamentos.')}</div>
   </div>
-  <div class="card"><div class="card-h"><h3>Resumo por pessoa</h3></div>
-    ${perUser.length ? `<div class="tbl-wrap"><table><thead><tr><th>Pessoa</th><th>Horas</th><th>Média/dia</th><th>Registros</th><th>Aprovados</th><th>Aguardando</th><th>Ajustar</th><th>Concluídas</th><th>Atrasadas</th></tr></thead>
-    <tbody>${perUser.map((x) => {
-      const days = new Set(logs.filter((l) => l.userId === x.u.id).map((l) => l.date)).size;
-      return `<tr><td><div class="person">${avatar(x.u, 'sm')}<div>${esc(x.u.name)}<small>${esc(x.u.cargo || x.u.role)}</small></div></div></td>
-      <td><b>${fmtMin(x.min)}</b></td><td>${days ? fmtMin(x.min / days) : '—'}</td><td>${x.n}</td><td>${x.ok}</td><td>${x.wait}</td><td>${x.fix}</td><td>${x.done}</td><td>${x.late ? `<span class="chip atrasada">${x.late}</span>` : 0}</td></tr>`;
-    }).join('')}</tbody></table></div>` : emptyBox('users', 'Sem dados.')}
+  <div class="card" style="margin-bottom:18px"><div class="card-h"><h3>Por serviço</h3></div>
+    ${perSvc.map((x) => `<div class="hbar"><span class="lbl">${esc(x.s.emoji || '')} ${esc(x.s.name)}</span><span class="track"><i style="width:${(x.n / maxS) * 100}%;background:${esc(x.s.color)}"></i></span><span class="v">${x.n}</span></div>`).join('') || emptyBox('tag', 'Sem atendimentos.')}
+  </div>
+  <div class="card"><div class="card-h"><h3>Resumo por barbeiro</h3><small style="color:var(--muted)">Meta: ${r.period === 'mes' ? 'do mês' : 'diária × dias'}</small></div>
+    ${per.length ? `<div class="tbl-wrap"><table><thead><tr><th>Barbeiro</th><th>Total</th>${svcs.map((s) => `<th title="${esc(s.name)}">${esc(s.emoji || s.name)}</th>`).join('')}${Object.values(PAY).map((p) => `<th>${p.label}</th>`).join('')}<th>Faturamento</th><th>Dias</th><th>Horas</th><th>Meta</th></tr></thead>
+    <tbody>${per.map((x) => { const p = Math.round((x.n / Math.max(1, x.goal)) * 100); return `<tr><td><div class="person">${avatar(x.u, 'sm')}${esc(x.u.name)}</div></td><td><b>${x.n}</b></td>${x.bySvc.map((n) => `<td>${n || '·'}</td>`).join('')}${x.byPay.map((n) => `<td>${n || '·'}</td>`).join('')}<td>${fmtBRL(x.val)}</td><td>${x.days}</td><td style="white-space:nowrap">${fmtMin(x.mins)}</td><td><span class="chip ${p >= 100 ? 'aprovado' : p >= 70 ? 'enviado' : 'ajustar'} plain">${p}% de ${x.goal}</span></td></tr>`; }).join('')}</tbody></table></div>` : emptyBox('users', 'Sem dados.')}
   </div>`;
 }
 
@@ -749,251 +926,418 @@ function relatoriosHtml() {
 function ajustesHtml() {
   const chefe = me.role === 'chefe';
   const st = db.settings;
+  const theme = getTheme();
+  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  const themeCard = `<div class="card"><div class="card-h"><h3>Aparência</h3></div>
+    <div class="theme-pick">
+      <button class="theme-opt light ${theme === 'light' ? 'on' : ''}" data-act="setTheme" data-k="light"><div class="prev"><i></i><i></i></div><b>${ic('sun')} Claro</b></button>
+      <button class="theme-opt dark ${theme === 'dark' ? 'on' : ''}" data-act="setTheme" data-k="dark"><div class="prev"><i></i><i></i></div><b>${ic('moon')} Escuro</b></button>
+    </div></div>`;
+  const notifCard = `<div class="card"><div class="card-h"><h3>Notificações</h3>${ic('bell')}</div>
+    <p style="color:var(--muted);font-size:13px;line-height:1.6;margin-bottom:14px">${perm === 'granted' ? '✅ Ativadas neste aparelho.' : perm === 'denied' ? 'Bloqueadas. Libere nas configurações do navegador para este site.' : perm === 'unsupported' ? 'No iPhone: Compartilhar › <b>Adicionar à Tela de Início</b>, abra pelo ícone e ative aqui.' : 'Receba avisos de entradas, metas, tarefas e recados.'}</p>
+    <div class="toolbar">${perm === 'default' ? `<button class="btn primary" data-act="enableNotif">${ic('bell')} Ativar notificações</button>` : ''}${perm === 'granted' ? `<button class="btn" data-act="testNotif">${ic('send')} Testar</button>` : ''}<button class="btn" data-act="tutorial">${ic('help')} Ver tutorial</button></div></div>`;
+  if (!chefe) {
+    return `<div class="page-title"><div><h1>Ajustes</h1><p>Aparência, notificações e ajuda</p></div></div>
+    <div class="two-col">${themeCard}${notifCard}
+      <div class="card"><div class="card-h"><h3>Meu perfil</h3></div><div class="member-top">${avatar(me, 'lg')}<div><b style="font-size:16px">${esc(me.name)}</b><small>${esc(me.cargo || 'Barbeiro')} · meta ${metaDia(me)}/dia, ${metaMes(me)}/mês</small></div></div></div>
+    </div>`;
+  }
   return `
-  <div class="page-title"><div><h1>Ajustes</h1><p>${chefe ? 'Empresa, segurança e dados' : 'Seu perfil e o seu PIN'}</p></div></div>
+  <div class="page-title"><div><h1>Ajustes</h1><p>Barbearia, senhas, aparência e dados</p></div></div>
   <div class="two-col">
     <div class="card">
-      <div class="card-h"><h3>Meu perfil</h3></div>
-      <div class="member-top" style="margin-bottom:18px">${avatar(me, 'lg')}<div><b style="font-size:16px">${esc(me.name)}</b><br><small style="color:var(--muted)">${me.role === 'chefe' ? 'Chefe' : 'Operador'}${me.cargo ? ' · ' + esc(me.cargo) : ''}</small></div></div>
-      <h3 style="font-size:14px;margin-bottom:12px">Trocar meu PIN</h3>
-      <div class="grid3">
-        <div class="field"><label>PIN atual</label><input class="input" id="pinCur" type="password" inputmode="numeric" maxlength="4"></div>
-        <div class="field"><label>Novo PIN</label><input class="input" id="pinNew" type="password" inputmode="numeric" maxlength="4"></div>
-        <div class="field"><label>Repita</label><input class="input" id="pinNew2" type="password" inputmode="numeric" maxlength="4"></div>
-      </div>
-      <button class="btn primary" data-act="changeMyPin">${ic('key')} Salvar novo PIN</button>
-    </div>
-    ${chefe ? `
-    <div class="card">
-      <div class="card-h"><h3>Empresa e segurança</h3></div>
-      <div class="field"><label>Nome da empresa / equipe</label><input class="input" id="stCompany" value="${esc(st.company)}"></div>
+      <div class="card-h"><h3>Barbearia, metas e horário</h3></div>
       <div class="grid2">
-        <div class="field"><label>Meta diária por operador (horas)</label><input class="input" id="stGoal" type="number" min="1" max="24" value="${st.dailyGoal}"></div>
-        <div class="field"><label>Bloquear após inatividade (min, 0 = nunca)</label><input class="input" id="stLock" type="number" min="0" max="240" value="${st.lockMinutes}"></div>
+        <div class="field"><label>Nome da barbearia</label><input class="input" id="stCompany" value="${esc(st.company)}"></div>
+        <div class="field"><label>Seu nome</label><input class="input" id="stMyName" value="${esc(me.name)}"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Meta por barbeiro · por dia</label><input class="input" id="stMetaDia" type="number" min="1" inputmode="numeric" value="${st.metaDia}"></div>
+        <div class="field"><label>Meta por barbeiro · por mês</label><input class="input" id="stMetaMes" type="number" min="1" inputmode="numeric" value="${st.metaMes}"></div>
+      </div>
+      <div class="grid3">
+        <div class="field"><label>Abre</label><input class="input" id="stOpen" type="time" value="${st.openTime}"></div>
+        <div class="field"><label>Fecha</label><input class="input" id="stClose" type="time" value="${st.closeTime}"></div>
+        <div class="field"><label>Bloquear chefe (min)</label><input class="input" id="stLock" type="number" min="0" inputmode="numeric" value="${st.lockMinutes}"></div>
       </div>
       <button class="btn primary" data-act="saveSettings">${ic('check')} Salvar</button>
     </div>
+    <div class="card">
+      <div class="card-h"><h3>Senhas de acesso</h3>${ic('lock')}</div>
+      <p style="color:var(--muted);font-size:13px;line-height:1.6;margin-bottom:14px">Todos os chefes usam a mesma senha, e todos os operadores (barbeiros) também. Senha atual dos operadores: <b style="color:var(--text)">${esc(st.opCode)}</b>.</p>
+      <div class="grid2">
+        <div class="field"><label>Nova senha dos chefes</label><input class="input" id="newChefeCode" type="password" inputmode="numeric" maxlength="4" placeholder="4 números"></div>
+        <div class="field"><label>Nova senha dos operadores</label><input class="input" id="newOpCode" inputmode="numeric" maxlength="4" placeholder="4 números"></div>
+      </div>
+      <button class="btn" data-act="saveCodes">${ic('key')} Trocar senhas</button>
+    </div>
+    ${themeCard}
+    ${notifCard}
     ${cloudCardHtml()}
     <div class="card">
-      <div class="card-h"><h3>Cópia de segurança</h3></div>
-      <p style="color:var(--muted);font-size:13px;margin-bottom:14px;line-height:1.6">Os dados ficam salvos <b>neste navegador</b>. Exporte uma cópia de vez em quando, e use-a para levar tudo para outro computador.</p>
+      <div class="card-h"><h3>Cópia de segurança e dados</h3></div>
+      <p style="color:var(--muted);font-size:13px;margin-bottom:14px;line-height:1.6">${cloud ? 'Os dados estão no banco online.' : 'Os dados ficam <b>neste aparelho</b>.'} Exporte uma cópia de vez em quando. Os dados de exemplo criam 4 barbeiros com atendimentos e ponto.</p>
       <div class="toolbar">
-        <button class="btn" data-act="exportJson">${ic('download')} Exportar backup</button>
-        <button class="btn" data-act="importJson">${ic('upload')} Importar backup</button>
+        <button class="btn" data-act="exportJson">${ic('download')} Exportar</button>
+        <button class="btn" data-act="importJson">${ic('upload')} Importar</button>
+        <button class="btn" data-act="seedDemo">${ic('database')} Exemplo</button>
+        <button class="btn danger" data-act="wipeAll">${ic('trash')} Apagar tudo</button>
         <input type="file" id="importFile" accept="application/json,.json" class="hidden" data-ch="importFile">
       </div>
     </div>
-    <div class="card">
-      <div class="card-h"><h3>Dados</h3></div>
-      <p style="color:var(--muted);font-size:13px;margin-bottom:14px;line-height:1.6">Os dados de exemplo criam 4 operadores (PINs 1111, 2222, 3333 e 4444), serviços, tarefas e registros da última semana.</p>
-      <div class="toolbar">
-        <button class="btn" data-act="seedDemo">${ic('database')} Adicionar dados de exemplo</button>
-        <button class="btn danger" data-act="wipeAll">${ic('trash')} Apagar tudo</button>
-      </div>
-    </div>` : `
-    <div class="card">
-      <div class="card-h"><h3>Como funciona</h3></div>
-      <div style="font-size:13px;line-height:1.8;color:#4A5063">
-        <p>1. Veja as tarefas que o chefe passou em <b>Minhas tarefas</b>. Toque em <b>Iniciar</b> e depois em <b>Concluir</b>.</p>
-        <p>2. Registre tudo o que fez: use o <b>cronômetro</b> no painel ou <b>Registrar atividade</b>.</p>
-        <p>3. O chefe revisa: aprova ou pede ajuste. Os pedidos de ajuste aparecem no sino 🔔.</p>
-        <p>4. Ao terminar, toque em <b>Sair</b> para outra pessoa entrar.</p>
-      </div>
-    </div>`}
   </div>`;
 }
 
 /* ============================== MODAIS ============================== */
 function openModal(html, wide = false) {
-  closeModal();
+  closeModal(true);
   const bg = document.createElement('div');
   bg.className = 'modal-bg'; bg.id = 'modalBg';
   bg.innerHTML = `<div class="modal ${wide ? 'wide' : ''}">${html}</div>`;
   bg.addEventListener('mousedown', (e) => { if (e.target === bg) closeModal(); });
   document.body.appendChild(bg);
-  const f = bg.querySelector('input:not([type=hidden]):not([type=checkbox]),textarea,select');
-  if (f && window.innerWidth > 700) setTimeout(() => f.focus(), 30);
+  const f = bg.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea');
+  if (f && !isMobile()) setTimeout(() => f.focus(), 40);
 }
-function closeModal() { const m = $('#modalBg'); if (m) m.remove(); if (renderLater) { renderLater = false; render(); } }
+function closeModal(silent) { const m = $('#modalBg'); if (m) m.remove(); if (!silent && renderLater) { renderLater = false; render(); } }
 const modalHead = (t) => `<div class="modal-h"><h3>${t}</h3><button class="more" data-act="closeModal">${ic('x')}</button></div>`;
 function ask(text, okLabel = 'Confirmar', danger = false) {
   return new Promise((res) => {
-    openModal(`${modalHead('Confirmar')}<p style="line-height:1.6;color:#4A5063">${text}</p>
+    openModal(`${modalHead('Confirmar')}<p style="line-height:1.6;color:var(--text2)">${text}</p>
       <div class="modal-f"><button class="btn" id="askNo">Cancelar</button><button class="btn ${danger ? 'danger' : 'primary'}" id="askYes">${okLabel}</button></div>`);
     $('#askNo').onclick = () => { closeModal(); res(false); };
     $('#askYes').onclick = () => { closeModal(); res(true); };
   });
 }
-function toast(msg, type = '') {
+function toast(msg, type = '', action = '', ms = 3200) {
   const el = document.createElement('div');
   el.className = 'toast ' + type;
-  el.innerHTML = `${ic(type === 'err' ? 'alert' : 'check')} ${esc(msg)}`;
+  el.innerHTML = `${ic(type === 'err' ? 'alert' : 'check')} <span>${esc(msg)}</span>${action}`;
   $('#toasts').appendChild(el);
-  setTimeout(() => el.remove(), 3200);
+  setTimeout(() => { el.style.transition = 'opacity .3s, transform .3s'; el.style.opacity = '0'; el.style.transform = 'translateX(20px)'; setTimeout(() => el.remove(), 300); }, ms);
+  return el;
 }
 const val = (id) => ($('#' + id)?.value ?? '').trim();
+const colorPicker = (cur) => `<div class="colors" id="uColors">${COLORS.map((c) => `<button type="button" style="background:${c}" class="${cur === c ? 'on' : ''}" data-act="pickColor" data-c="${c}"></button>`).join('')}</div><input type="hidden" id="uColor" value="${esc(cur)}">`;
 
-/* ---------- Tarefa ---------- */
+function paySheet(s) {
+  S.pay = '';
+  openModal(`<div class="pay-head"><span class="em">${esc(s.emoji || '✂️')}</span><div><small>Finalizar atendimento</small><h3>${esc(s.name)}</h3>${s.price ? `<span class="price">${fmtBRL(s.price)}</span>` : ''}</div><button class="more" data-act="closeModal">${ic('x')}</button></div>
+    <div class="pay-q">Como o cliente pagou?</div>
+    <div class="pay-grid">${Object.entries(PAY).map(([k, p]) => `<button class="pay-opt" data-act="pickPay" data-k="${k}" style="--c:${p.color}"><span class="tick">${ic('check')}</span><span class="pic">${ic(p.icon)}</span><b>${p.label}</b><small>${p.sub}</small></button>`).join('')}</div>
+    <button class="btn primary block lg" id="payGo" data-act="finishAtend" data-id="${s.id}" disabled>${ic('check')} Finalizar serviço</button>`);
+}
 function taskForm(t) {
   const isNew = !t;
-  t = t || { title: '', desc: '', serviceId: '', assignedTo: '', priority: 'media', due: '', status: 'pendente' };
+  t = t || { title: '', desc: '', assignedTo: '', priority: 'media', due: '', status: 'pendente' };
   openModal(`${modalHead(isNew ? 'Nova tarefa' : 'Editar tarefa')}
-    <div class="field"><label>Título</label><input class="input" id="tTitle" value="${esc(t.title)}" placeholder="Ex.: Trocar peça do equipamento 3"></div>
-    <div class="field"><label>Descrição / instruções</label><textarea class="input" id="tDesc" placeholder="Detalhes para o operador">${esc(t.desc)}</textarea></div>
-    <div class="grid2">
-      <div class="field"><label>Responsável</label><select class="input" id="tOp"><option value="">Sem responsável</option>${db.users.filter((u) => u.active || u.id === t.assignedTo).map((u) => `<option value="${u.id}" ${t.assignedTo === u.id ? 'selected' : ''}>${esc(u.name)}${u.role === 'chefe' ? ' (chefe)' : ''}</option>`).join('')}</select></div>
-      <div class="field"><label>Serviço</label><select class="input" id="tSvc"><option value="">—</option>${db.services.map((s) => `<option value="${s.id}" ${t.serviceId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
-    </div>
+    <div class="field"><label>Título</label><input class="input" id="tTitle" value="${esc(t.title)}" placeholder="Ex.: Repor pomadas e shampoo"></div>
+    <div class="field"><label>Descrição</label><textarea class="input" id="tDesc">${esc(t.desc)}</textarea></div>
+    <div class="field"><label>Responsável</label><select class="input" id="tOp"><option value="">Sem responsável</option>${db.users.filter((u) => u.active || u.id === t.assignedTo).map((u) => `<option value="${u.id}" ${t.assignedTo === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>
     <div class="grid3">
       <div class="field"><label>Prioridade</label><select class="input" id="tPrio">${Object.entries(PRIO_T).map(([k, l]) => `<option value="${k}" ${t.priority === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="field"><label>Prazo</label><input class="input" type="date" id="tDue" value="${t.due || ''}"></div>
       <div class="field"><label>Status</label><select class="input" id="tStatus">${Object.entries(STATUS_T).map(([k, l]) => `<option value="${k}" ${t.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     </div>
     <div class="modal-f">
-      ${!isNew ? `<button class="btn danger" data-act="delTask" data-id="${t.id}" style="margin-right:auto">${ic('trash')} Excluir</button>` : ''}
+      ${!isNew ? `<button class="btn danger" data-act="delTask" data-id="${t.id}" style="margin-right:auto">${ic('trash')}</button>` : ''}
       <button class="btn" data-act="closeModal">Cancelar</button>
       <button class="btn primary" data-act="saveTask" data-id="${t.id || ''}">${ic('check')} Salvar</button>
     </div>`);
 }
 function taskDetail(t) {
   if (me.role !== 'chefe' && t.assignedTo === me.id && !t.seen) { t.seen = true; save(); }
-  const u = userById(t.assignedTo);
-  const by = userById(t.createdBy);
-  const chefe = me.role === 'chefe';
-  const mineOrChefe = chefe || t.assignedTo === me.id;
-  const logs = db.logs.filter((l) => l.taskId === t.id);
+  const u = userById(t.assignedTo); const by = userById(t.createdBy);
+  const chefe = me.role === 'chefe'; const mine = chefe || t.assignedTo === me.id;
   openModal(`${modalHead(esc(t.title))}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">${statusChip(t)}<span class="chip ${t.priority}">Prioridade ${PRIO_T[t.priority].toLowerCase()}</span></div>
     ${t.desc ? `<p style="line-height:1.6;margin-bottom:14px;white-space:pre-wrap">${esc(t.desc)}</p>` : ''}
     <div class="detail-row"><span>Responsável</span><span>${u ? esc(u.name) : 'Sem responsável'}</span></div>
-    <div class="detail-row"><span>Serviço</span><span>${svcLabel(t.serviceId)}</span></div>
     <div class="detail-row"><span>Prazo</span><span>${fmtDate(t.due)}</span></div>
     <div class="detail-row"><span>Criada por</span><span>${esc(by?.name || '—')} · ${fmtDate(isoDate(new Date(t.createdAt)))}</span></div>
-    ${t.doneAt ? `<div class="detail-row"><span>Concluída em</span><span>${new Date(t.doneAt).toLocaleString('pt-BR')}</span></div>` : ''}
-    <div class="detail-row"><span>Tempo registrado</span><span>${fmtMin(sumMin(logs))} em ${plural(logs.length, 'registro', 'registros')}</span></div>
-    <h4 style="margin:18px 0 10px;font-size:14px">Comentários</h4>
+    <h4 style="margin:18px 0 10px;font-size:14px;font-weight:600">Comentários</h4>
     <div class="feed" style="max-height:200px;margin-bottom:10px">${(t.comments || []).map((c) => { const cu = userById(c.userId); return `<div class="feed-item">${avatar(cu, 'sm')}<div><b>${esc(cu?.name || '—')}</b> <span class="t">${ago(c.at)}</span><div>${esc(c.text)}</div></div></div>`; }).join('') || '<small style="color:var(--muted)">Nenhum comentário.</small>'}</div>
-    ${mineOrChefe ? `<div style="display:flex;gap:8px"><input class="input" id="cText" placeholder="Escreva um comentário…"><button class="btn" data-act="addComment" data-id="${t.id}">${ic('msg')}</button></div>` : ''}
+    ${mine ? `<div style="display:flex;gap:8px"><input class="input" id="cText" placeholder="Escreva um comentário…"><button class="btn" data-act="addComment" data-id="${t.id}">${ic('send')}</button></div>` : ''}
     <div class="modal-f">
       ${chefe ? `<button class="btn" data-act="editTask" data-id="${t.id}" style="margin-right:auto">${ic('edit')} Editar</button>` : ''}
-      ${mineOrChefe && t.status === 'pendente' ? `<button class="btn" data-act="taskStatus" data-id="${t.id}" data-s="andamento">${ic('play')} Iniciar</button>` : ''}
-      ${t.assignedTo === me.id && isOpen(t) ? `<button class="btn" data-act="newLog" data-task="${t.id}">${ic('file')} Registrar atividade</button>` : ''}
-      ${mineOrChefe && isOpen(t) ? `<button class="btn green" data-act="taskStatus" data-id="${t.id}" data-s="concluida">${ic('check')} Concluir</button>` : ''}
-      ${mineOrChefe && t.status === 'concluida' ? `<button class="btn" data-act="taskStatus" data-id="${t.id}" data-s="andamento">${ic('refresh')} Reabrir</button>` : ''}
+      ${mine && t.status === 'pendente' ? `<button class="btn" data-act="taskStatus" data-id="${t.id}" data-s="andamento">${ic('play')} Iniciar</button>` : ''}
+      ${mine && isOpen(t) ? `<button class="btn green" data-act="taskStatus" data-id="${t.id}" data-s="concluida">${ic('check')} Concluir</button>` : ''}
+      ${mine && t.status === 'concluida' ? `<button class="btn" data-act="taskStatus" data-id="${t.id}" data-s="andamento">${ic('refresh')} Reabrir</button>` : ''}
     </div>`, true);
 }
-
-/* ---------- Registro ---------- */
-function logForm(l, preset = {}) {
-  const isNew = !l;
-  const chefe = me.role === 'chefe';
-  const now = nowTime();
-  l = l || Object.assign({ date: today(), start: '', end: now, serviceId: '', taskId: '', description: '', userId: me.id }, preset);
-  const owner = l.userId;
-  const tasks = db.tasks.filter((t) => (t.assignedTo === owner && isOpen(t)) || t.id === l.taskId);
-  openModal(`${modalHead(isNew ? 'Registrar atividade' : 'Editar registro')}
-    ${chefe ? `<div class="field"><label>Operador</label><select class="input" id="lUser">${db.users.filter((u) => u.active || u.id === owner).map((u) => `<option value="${u.id}" ${owner === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>` : ''}
-    <div class="field"><label>O que você fez?</label><textarea class="input" id="lDesc" placeholder="Descreva o serviço realizado, materiais usados, observações…">${esc(l.description)}</textarea></div>
-    <div class="grid3">
-      <div class="field"><label>Data</label><input class="input" type="date" id="lDate" value="${l.date}" max="${today()}"></div>
-      <div class="field"><label>Início</label><input class="input" type="time" id="lStart" value="${l.start || ''}"></div>
-      <div class="field"><label>Fim</label><input class="input" type="time" id="lEnd" value="${l.end || ''}"></div>
-    </div>
-    <div class="grid2">
-      <div class="field"><label>Serviço</label><select class="input" id="lSvc"><option value="">—</option>${db.services.map((s) => `<option value="${s.id}" ${l.serviceId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
-      <div class="field"><label>Tarefa vinculada</label><select class="input" id="lTask"><option value="">Nenhuma</option>${tasks.map((t) => `<option value="${t.id}" ${l.taskId === t.id ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}</select></div>
-    </div>
-    <div class="field"><label>Ou informe a duração (minutos), se não souber o horário</label><input class="input" type="number" min="1" id="lMin" placeholder="Ex.: 45" value="${l.minutes && (!l.start || l.start === l.end) ? l.minutes : ''}"></div>
-    <label class="check" style="margin-bottom:8px"><input type="checkbox" id="lDone"> Marcar a tarefa vinculada como concluída</label>
-    ${l.status === 'ajustar' ? `<div class="log-body"><div class="note"><b>Pedido de ajuste:</b> ${esc(l.bossNote || '')}</div></div>` : ''}
-    <div class="modal-f">
-      <button class="btn" data-act="closeModal">Cancelar</button>
-      <button class="btn primary" data-act="saveLog" data-id="${l.id || ''}">${ic('check')} ${isNew ? 'Enviar registro' : 'Salvar'}</button>
-    </div>`);
-}
-function reviewForm(l) {
-  const u = userById(l.userId);
-  openModal(`${modalHead('Revisar registro')}
-    <div class="person" style="margin-bottom:14px">${avatar(u)}<div><b>${esc(u?.name || '—')}</b><small>${fmtDate(l.date)}${l.start ? ` · ${l.start}–${l.end || ''}` : ''} · ${fmtMin(l.minutes)}</small></div></div>
-    <div class="detail-row"><span>Serviço</span><span>${svcLabel(l.serviceId)}</span></div>
-    ${taskById(l.taskId) ? `<div class="detail-row"><span>Tarefa</span><span>${esc(taskById(l.taskId).title)}</span></div>` : ''}
-    <p style="background:var(--soft);padding:14px;border-radius:12px;margin:14px 0;line-height:1.6;white-space:pre-wrap">${esc(l.description)}</p>
-    <div class="field"><label>Comentário para o operador (obrigatório para pedir ajuste)</label><textarea class="input" id="rNote" placeholder="Ex.: Informe qual peça foi trocada">${esc(l.bossNote || '')}</textarea></div>
-    <div class="modal-f">
-      <button class="btn danger" data-act="reviewSave" data-id="${l.id}" data-s="ajustar">${ic('refresh')} Pedir ajuste</button>
-      <button class="btn green" data-act="reviewSave" data-id="${l.id}" data-s="aprovado">${ic('check')} Aprovar</button>
-    </div>`);
-}
-
-/* ---------- Pessoa ---------- */
 function userForm(u) {
   const isNew = !u;
-  u = u || { name: '', cargo: '', role: 'operador', color: COLORS[db.users.length % COLORS.length], active: true };
-  openModal(`${modalHead(isNew ? 'Novo membro da equipe' : 'Editar membro')}
-    <div class="field"><label>Nome</label><input class="input" id="uName" value="${esc(u.name)}" placeholder="Nome completo"></div>
+  u = u || { name: '', cargo: 'Barbeiro', color: COLORS[db.users.length % COLORS.length], active: true };
+  openModal(`${modalHead(isNew ? 'Convidar barbeiro' : 'Editar barbeiro')}
+    <div class="field"><label>Nome</label><input class="input" id="uName" value="${esc(u.name)}" placeholder="Nome do barbeiro"></div>
+    <div class="field"><label>Função</label><input class="input" id="uCargo" value="${esc(u.cargo || '')}" placeholder="Ex.: Barbeiro"></div>
     <div class="grid2">
-      <div class="field"><label>Função / cargo</label><input class="input" id="uCargo" value="${esc(u.cargo || '')}" placeholder="Ex.: Técnico, Atendente"></div>
-      <div class="field"><label>Perfil de acesso</label><select class="input" id="uRole"><option value="operador" ${u.role === 'operador' ? 'selected' : ''}>Operador</option><option value="chefe" ${u.role === 'chefe' ? 'selected' : ''}>Chefe</option></select></div>
+      <div class="field"><label>Meta/dia (vazio = ${db.settings.metaDia})</label><input class="input" id="uMetaDia" type="number" min="1" inputmode="numeric" value="${esc(u.metaDia || '')}"></div>
+      <div class="field"><label>Meta/mês (vazio = ${db.settings.metaMes})</label><input class="input" id="uMetaMes" type="number" min="1" inputmode="numeric" value="${esc(u.metaMes || '')}"></div>
     </div>
-    <div class="grid2">
-      <div class="field"><label>${isNew ? 'PIN (4 números)' : 'Novo PIN (deixe vazio para manter)'}</label><input class="input" id="uPin" type="password" inputmode="numeric" maxlength="4" placeholder="••••"></div>
-      <div class="field"><label>Repita o PIN</label><input class="input" id="uPin2" type="password" inputmode="numeric" maxlength="4" placeholder="••••"></div>
-    </div>
-    <div class="field"><label>Cor</label><div class="colors" id="uColors">${COLORS.map((c) => `<button type="button" style="background:${c}" class="${u.color === c ? 'on' : ''}" data-act="pickColor" data-c="${c}"></button>`).join('')}</div><input type="hidden" id="uColor" value="${esc(u.color)}"></div>
-    <label class="check"><input type="checkbox" id="uActive" ${u.active ? 'checked' : ''}> Ativo (pode entrar no sistema)</label>
-    <p style="font-size:12px;color:var(--muted);margin-top:12px;line-height:1.5"><b>Chefe</b>: gerencia equipe, tarefas, serviços e relatórios. <b>Operador</b>: vê as próprias tarefas e registra o que fez.</p>
+    <div class="field"><label>Cor</label>${colorPicker(u.color)}</div>
+    ${!isNew ? `<label class="check"><input type="checkbox" id="uActive" ${u.active ? 'checked' : ''}> Ativo (aparece na lista para entrar)</label>` : ''}
     <div class="modal-f">
-      ${!isNew && u.id !== me.id ? `<button class="btn danger" data-act="delUser" data-id="${u.id}" style="margin-right:auto">${ic('trash')} Excluir</button>` : ''}
+      ${!isNew ? `<button class="btn danger" data-act="delUser" data-id="${u.id}" style="margin-right:auto">${ic('trash')} Excluir</button>` : ''}
       <button class="btn" data-act="closeModal">Cancelar</button>
-      <button class="btn primary" data-act="saveUser" data-id="${u.id || ''}">${ic('check')} Salvar</button>
+      <button class="btn primary" data-act="saveUser" data-id="${u.id || ''}">${ic(isNew ? 'send' : 'check')} ${isNew ? 'Cadastrar e convidar' : 'Salvar'}</button>
+    </div>`);
+}
+function inviteText(u) {
+  const link = cloud ? joinLink() : location.origin + location.pathname;
+  return `Olá, ${firstName(u)}! Você foi cadastrado(a) na ${db.settings.company} ✂️\n\n1) Abra o link: ${link}\n2) Toque em Entrar › Operador\n3) Senha: ${db.settings.opCode}\n4) Toque no seu nome.\n\nDica: adicione à Tela de Início para usar como app.`;
+}
+function inviteModal(u) {
+  const txt = inviteText(u);
+  openModal(`${modalHead('Convite para ' + esc(firstName(u)))}
+    ${!cloud ? `<div class="closed-note">${ic('alert')} O banco online ainda não está conectado (Ajustes). Sem ele, ${esc(firstName(u))} não verá a equipe no celular dele.</div>` : ''}
+    <textarea class="input" id="invText" rows="8" style="min-height:190px">${esc(txt)}</textarea>
+    <div class="modal-f">
+      <button class="btn" data-act="copyInvite">${ic('copy')} Copiar</button>
+      <a class="btn primary" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${ic('send')} Enviar no WhatsApp</a>
     </div>`);
 }
 function svcForm(s) {
   const isNew = !s;
-  s = s || { name: '', desc: '', color: COLORS[db.services.length % COLORS.length] };
+  s = s || { name: '', emoji: '✂️', price: 0, color: COLORS[db.services.length % COLORS.length], active: true };
   openModal(`${modalHead(isNew ? 'Novo serviço' : 'Editar serviço')}
-    <div class="field"><label>Nome</label><input class="input" id="sName" value="${esc(s.name)}" placeholder="Ex.: Manutenção"></div>
-    <div class="field"><label>Descrição</label><input class="input" id="sDesc" value="${esc(s.desc || '')}"></div>
-    <div class="field"><label>Cor</label><div class="colors" id="uColors">${COLORS.map((c) => `<button type="button" style="background:${c}" class="${s.color === c ? 'on' : ''}" data-act="pickColor" data-c="${c}"></button>`).join('')}</div><input type="hidden" id="uColor" value="${esc(s.color)}"></div>
-    <div class="modal-f"><button class="btn" data-act="closeModal">Cancelar</button><button class="btn primary" data-act="saveSvc" data-id="${s.id || ''}">${ic('check')} Salvar</button></div>`);
+    <div class="grid2">
+      <div class="field"><label>Nome</label><input class="input" id="sName" value="${esc(s.name)}" placeholder="Ex.: Pigmentação"></div>
+      <div class="field"><label>Ícone (emoji)</label><input class="input" id="sEmoji" value="${esc(s.emoji || '')}" maxlength="12"></div>
+    </div>
+    <div class="field"><label>Preço</label><input class="input" id="sPrice" type="number" min="0" step="0.01" inputmode="decimal" value="${s.price || ''}" placeholder="Ex.: 35"></div>
+    <div class="field"><label>Cor</label>${colorPicker(s.color)}</div>
+    <label class="check"><input type="checkbox" id="sActive" ${s.active !== false ? 'checked' : ''}> Mostrar como botão para os barbeiros</label>
+    <div class="modal-f">${!isNew ? `<button class="btn danger" data-act="delSvc" data-id="${s.id}" style="margin-right:auto">${ic('trash')}</button>` : ''}<button class="btn" data-act="closeModal">Cancelar</button><button class="btn primary" data-act="saveSvc" data-id="${s.id || ''}">${ic('check')} Salvar</button></div>`);
+}
+function manualAtendForm() {
+  const svcs = activeServices();
+  openModal(`${modalHead('Lançar atendimento')}
+    <p style="font-size:13px;color:var(--muted);margin-bottom:14px">Para um atendimento que o barbeiro esqueceu de marcar.</p>
+    <div class="field"><label>Barbeiro</label><select class="input" id="maUser">${db.users.filter((u) => u.active).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></div>
+    <div class="grid2">
+      <div class="field"><label>Data</label><input class="input" type="date" id="maDate" value="${today()}" max="${today()}"></div>
+      <div class="field"><label>Hora</label><input class="input" type="time" id="maTime" value="${nowTime()}"></div>
+    </div>
+    <div class="field"><label>Serviço</label><div class="svc-pick">${svcs.map((s, i) => `<label><input type="radio" name="maSvc" value="${s.id}" ${i === 0 ? 'checked' : ''}><span>${esc(s.emoji || '')} ${esc(s.name)}</span></label>`).join('')}</div></div>
+    <div class="field"><label>Pagamento</label><div class="svc-pick">${Object.entries(PAY).map(([k, p], i) => `<label><input type="radio" name="maPay" value="${k}" ${i === 0 ? 'checked' : ''}><span>${p.label}</span></label>`).join('')}</div></div>
+    <div class="modal-f"><button class="btn" data-act="closeModal">Cancelar</button><button class="btn primary" data-act="saveManual">${ic('check')} Lançar</button></div>`);
+}
+function editShiftsForm(uid) {
+  const u = userById(uid); const d = S.pontoDate; const list = dayShifts(uid, d);
+  openModal(`${modalHead('Corrigir ponto')}
+    <div class="person" style="margin-bottom:14px">${avatar(u)}<div><b>${esc(u.name)}</b><small>${fmtLong(d)}</small></div></div>
+    ${list.map((s, i) => `<div class="grid2">
+      <div class="field"><label>Entrada ${list.length > 1 ? i + 1 : ''}</label><input class="input" type="time" id="shIn_${s.id}" value="${hm(s.in)}"></div>
+      <div class="field"><label>Saída ${list.length > 1 ? i + 1 : ''} ${s.out ? '' : '(aberto)'}</label><input class="input" type="time" id="shOut_${s.id}" value="${s.out ? hm(s.out) : ''}"></div>
+    </div>`).join('')}
+    <div class="modal-f"><button class="btn" data-act="closeModal">Cancelar</button><button class="btn primary" data-act="saveShifts" data-u="${uid}">${ic('check')} Salvar</button></div>`);
+}
+function composeNotifForm() {
+  openModal(`${modalHead('Enviar aviso')}
+    <div class="field"><label>Para</label><select class="input" id="nTo"><option value="operador">Barbeiros</option>${operators().map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>Mensagem</label><textarea class="input" id="nBody" placeholder="Ex.: Reunião amanhã às 9h"></textarea></div>
+    <div class="modal-f"><button class="btn" data-act="closeModal">Cancelar</button><button class="btn primary" data-act="sendNotif">${ic('send')} Enviar</button></div>`);
+}
+
+/* ---------- Tutorial ---------- */
+const TUTORIAL = {
+  operador: [
+    ['scissors', '#F2522E', 'Bem-vindo!', 'Aqui você registra cada atendimento em segundos. Ao entrar, a sua <b>entrada no ponto</b> já é registrada.'],
+    ['scissors', '#7C5CFC', '1. Terminou? Toque no serviço', 'Na tela <b>Atender</b>, toque no que você fez: Apenas corte, Corte + barba, Apenas barba, Sobrancelha…'],
+    ['dollar', '#16A5D8', '2. Pergunte o pagamento', 'Pergunte ao cliente: <b>PIX, débito, crédito ou espécie?</b> Toque na opção e depois em <b>Finalizar serviço</b>. Pronto, conta +1.'],
+    ['undo', '#E3A008', 'Errou? Desfaça', 'Logo depois aparece <b>Desfazer</b>. Você também pode apagar no histórico em até 10 minutos.'],
+    ['target', '#22B455', 'Acompanhe a sua meta', 'Na tela inicial você vê quantos atendimentos fez hoje e no mês, e quanto falta para a meta.'],
+    ['power', '#E84393', 'Fim do dia', `Toque em <b>Encerrar expediente</b> ao ir embora. Se esquecer, o sistema encerra sozinho às ${esc(db.settings.closeTime)}. Ele funciona ${hoursText()}.`],
+    ['bell', '#F2522E', 'Avisos', 'Ative as notificações para receber recados do chefe, tarefas e parabéns quando bater a meta.'],
+  ],
+  chefe: [
+    ['shield', '#F2522E', 'Bem-vindo, chefe!', 'O <b>Início</b> mostra os atendimentos do dia, quem está trabalhando, a meta de cada barbeiro e o faturamento.'],
+    ['userplus', '#7C5CFC', 'Convide os barbeiros', `Em <b>Equipe › Convidar barbeiro</b>, cadastre o nome e envie o convite pelo WhatsApp. Eles entram como <b>Operador</b> com a senha <b>${esc(db.settings.opCode)}</b>.`],
+    ['cloud', '#16A5D8', 'Banco online', 'Em <b>Ajustes › Banco online</b>, conecte uma vez para que todos os celulares vejam os mesmos dados.'],
+    ['scissors', '#22B455', 'Atendimentos e pagamentos', 'Em <b>Atividade › Atendimentos</b> você vê tudo: barbeiro, serviço, PIX/cartão/espécie, data e hora. Também pode lançar um esquecido.'],
+    ['clock', '#E84393', 'Ponto', 'A entrada é registrada quando o barbeiro entra, e a saída quando ele encerra (ou sozinha às 23:59). Você pode corrigir horários.'],
+    ['chart', '#E3A008', 'Metas e relatórios', 'Defina as metas em Ajustes (ou por barbeiro em Equipe). Em <b>Relatórios</b>: por barbeiro, serviço e forma de pagamento.'],
+    ['bell', '#F2522E', 'Avisos', 'Receba alertas de entrada, saída, meta batida e tarefas. Envie recados para a equipe em <b>Avisos</b>.'],
+  ],
+};
+function tutorial(step = 0) {
+  const role = me.role === 'chefe' ? 'chefe' : 'operador';
+  const steps = TUTORIAL[role];
+  const [icon, color, title, text] = steps[step];
+  const last = step === steps.length - 1;
+  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  openModal(`<div class="tut"><div class="tut-step">
+      <div class="tut-ic" style="--c:${color}">${ic(icon)}</div>
+      <h3>${title}</h3><p>${text}</p>
+      ${last && perm === 'default' ? `<button class="btn" style="margin-top:16px" data-act="enableNotif">${ic('bell')} Ativar notificações</button>` : ''}
+    </div>
+    <div class="tut-dots">${steps.map((_, i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="tut-f">
+      ${step > 0 ? `<button class="btn" data-act="tutGo" data-k="${step - 1}">${ic('back')} Voltar</button>` : `<button class="btn" data-act="tutEnd">Pular</button>`}
+      ${last ? `<button class="btn primary" data-act="tutEnd">${ic('check')} Começar</button>` : `<button class="btn primary" data-act="tutGo" data-k="${step + 1}">Próximo ${ic('arrow')}</button>`}
+    </div></div>`);
 }
 
 /* ============================== AÇÕES ============================== */
 const A = {
   /* login */
-  async setupCreate() {
-    const company = val('suCompany'), name = val('suName'), pin = val('suPin'), pin2 = val('suPin2');
-    const fail = (m) => { S.login.msg = m; const el = $('.pin-msg'); if (el) el.textContent = m; };
-    if (!name) return fail('Digite o seu nome.');
-    if (!validPin(pin)) return fail('O PIN precisa ter 4 números.');
-    if (pin !== pin2) return fail('Os PINs não são iguais.');
-    if (company) db.settings.company = company;
-    const id = uid();
-    db.users.push({ id, name, cargo: 'Responsável', role: 'chefe', color: COLORS[0], active: true, pinHash: await hashPin(pin, id), createdAt: Date.now() });
-    addAct('criou o sistema', id);
-    save();
-    S.login = { step: 'pick', userId: null, pin: '', msg: '' };
-    loginAs(userById(id));
-  },
-  pickUser(el) { S.login = { step: 'pin', userId: el.dataset.id, pin: '', msg: '' }; render(); },
-  loginBack() { S.login = { step: 'pick', userId: null, pin: '', msg: '' }; render(); },
+  pickRole(el) { S.login = { step: 'code', role: el.dataset.r, pin: '', msg: '', busy: false }; render(); },
+  loginBack() { S.login = { step: S.login.step === 'pick' ? 'home' : 'home', role: '', pin: '', msg: '' }; render(); },
   pinKey(el) { pinInput(el.dataset.k); },
+  pickUser(el) {
+    const u = userById(el.dataset.id); if (!u || !S.login.ok) return;
+    if (u.role === 'operador' && !withinHours()) { toast(`O sistema funciona ${hoursText()}`, 'err'); return; }
+    loginAs(u);
+  },
 
-  /* navegação */
-  go(el) { S.view = el.dataset.v; S.menuOpen = false; S.sideOpen = false; render(); window.scrollTo(0, 0); },
+  /* navegação e aparência */
+  go(el) { S.view = el.dataset.v; S.menuOpen = false; S.sideOpen = false; closeModal(true); render(); window.scrollTo(0, 0); },
   toggleMenu() { S.menuOpen = !S.menuOpen; render(); },
   toggleSide() { S.sideOpen = !S.sideOpen; render(); },
+  toggleMini() { if (isMobile()) { S.sideOpen = false; render(); return; } S.mini = !S.mini; localStorage.setItem('gestao.mini', S.mini ? '1' : '0'); render(); },
+  toggleGroup() { if (S.mini && !isMobile()) { S.mini = false; localStorage.setItem('gestao.mini', '0'); S.groupOpen = true; } else S.groupOpen = !S.groupOpen; localStorage.setItem('gestao.group', S.groupOpen ? '1' : '0'); render(); },
+  toggleTheme() { A.setTheme({ dataset: { k: getTheme() === 'dark' ? 'light' : 'dark' } }); },
+  setTheme(el) { localStorage.setItem('gestao.theme', el.dataset.k); applyTheme(el.dataset.k); if ($('#modalBg')) renderLater = true; else render(); },
   logout() { logout(); },
-  lockNow() { const id = me.id; logout(); S.login = { step: 'pin', userId: id, pin: '', msg: '' }; render(); },
+  lockNow() { logout(); S.login = { step: 'code', role: 'chefe', pin: '', msg: '' }; render(); },
   closeModal() { closeModal(); },
-  help() { helpModal(); },
-  bell() { bellModal(); },
-  openSearch() { searchModal(); },
-
-  /* dashboard */
   dashMetric(el) { S.dashMetric = el.dataset.k; render(); },
-  dashTab(el) { S.dashTab = el.dataset.k; render(); },
   seedDemo() { seedDemo(); },
+
+  /* tutorial */
+  tutorial() { S.menuOpen = false; S.sideOpen = false; render(); tutorial(0); },
+  tutGo(el) { tutorial(Number(el.dataset.k)); },
+  tutEnd() { localStorage.setItem('gestao.tut.' + me.id, '1'); closeModal(); },
+
+  /* atendimento: serviço → pagamento → finalizar */
+  quick(el) {
+    const s = svcById(el.dataset.id); if (!s) return;
+    if (me.role === 'operador' && !withinHours()) { toast(`O sistema funciona ${hoursText()}`, 'err'); return; }
+    paySheet(s);
+  },
+  pickPay(el) {
+    S.pay = el.dataset.k;
+    $$('.pay-opt').forEach((b) => b.classList.toggle('on', b === el));
+    const go = $('#payGo'); if (go) { go.disabled = false; go.innerHTML = `${ic('check')} Finalizar serviço · ${PAY[S.pay].label}`; }
+    if (navigator.vibrate) navigator.vibrate(15);
+  },
+  finishAtend(el) {
+    const s = svcById(el.dataset.id);
+    if (!s || !S.pay || finishing) return;
+    finishing = true;
+    const now = Date.now();
+    const a = { id: uid(), userId: me.id, serviceId: s.id, serviceName: s.name, price: Number(s.price) || 0, pay: S.pay, date: today(), time: nowTime(), at: now, by: me.id };
+    db.atend.push(a);
+    startShift(me);
+    const sh = openShift(me.id); if (sh) sh.lastSeen = now;
+    addAct(`fez ${s.name.toLowerCase()} (${PAY[a.pay].label})`);
+    const n = atendOf(me.id, today(), today()).length;
+    if (me.role === 'operador' && n === metaDia(me)) {
+      notify('chefe', `🎉 ${me.name} bateu a meta do dia`, `${n} atendimentos hoje`, 'meta', `meta_${me.id}_${a.date}`);
+    }
+    save();
+    if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
+    const modal = $('#modalBg .modal');
+    if (modal) modal.innerHTML = `<div class="success"><div class="circle"><svg viewBox="0 0 52 52"><path d="M14 27l8 8 16-17"/></svg></div><h3>Serviço finalizado!</h3><p>${esc(s.name)} · ${PAY[a.pay].label} · ${a.time}</p><b class="cnt">${n} de ${metaDia(me)} hoje</b></div>`;
+    setTimeout(() => {
+      finishing = false;
+      closeModal(true); renderLater = false; render();
+      const b = document.getElementById('q_' + s.id); if (b) { b.classList.add('done'); setTimeout(() => b.classList.remove('done'), 900); }
+      toast(`${s.name} · ${PAY[a.pay].label} · ${n}/${metaDia(me)} hoje${n === metaDia(me) ? ' 🎉 Meta batida!' : ''}`, '', `<button class="toast-btn" data-act="undoAtend" data-id="${a.id}">Desfazer</button>`, 8000);
+    }, 1100);
+  },
+  undoAtend(el) {
+    const a = db.atend.find((x) => x.id === el.dataset.id);
+    el.closest('.toast')?.remove();
+    if (!a) return;
+    db.atend = db.atend.filter((x) => x.id !== a.id);
+    addAct(`desfez ${String(a.serviceName || '').toLowerCase()}`);
+    save(); render(); toast('Atendimento desfeito');
+  },
+  async delAtend(el) {
+    const a = db.atend.find((x) => x.id === el.dataset.id); if (!a || !canDelete(a)) return;
+    if (!(await ask(`Apagar <b>${esc(a.serviceName)}</b> de ${fmtDate(a.date)} às ${esc(a.time)}?`, 'Apagar', true))) return;
+    db.atend = db.atend.filter((x) => x.id !== a.id);
+    addAct(`apagou um atendimento (${String(a.serviceName || '').toLowerCase()})`);
+    save(); render();
+  },
+  manualAtend() { if (!activeServices().length) return toast('Cadastre os serviços primeiro', 'err'); manualAtendForm(); },
+  saveManual() {
+    const s = svcById($('input[name=maSvc]:checked')?.value); const u = userById(val('maUser'));
+    if (!s || !u) return toast('Escolha o barbeiro e o serviço', 'err');
+    const date = val('maDate') || today(), time = val('maTime') || nowTime();
+    const at = parseISO(date).getTime() + toMin(time) * 60000;
+    const pay = $('input[name=maPay]:checked')?.value || '';
+    db.atend.push({ id: uid(), userId: u.id, serviceId: s.id, serviceName: s.name, price: Number(s.price) || 0, pay, date, time, at, by: me.id });
+    db.atend.sort((a, b) => a.at - b.at);
+    addAct(`lançou ${s.name.toLowerCase()} para ${firstName(u)}`);
+    save(); closeModal(); render(); toast('Atendimento lançado');
+  },
+  atRange(el) {
+    const t = today(); const k = el.dataset.k;
+    const r = { hoje: [t, t], ontem: [addDays(t, -1), addDays(t, -1)], 7: [addDays(t, -6), t], mes: [monthStart(), t] }[k];
+    S.atFilter.from = r[0]; S.atFilter.to = r[1]; render();
+  },
+  exportAtend(el) {
+    let list, name;
+    if (el.dataset.rep) { const [f, t] = reportRange(); list = atendOf(S.report.op, f, t); name = `atendimentos_${f}_a_${t}.csv`; }
+    else { const f = S.atFilter; list = filteredAtend(); name = `atendimentos_${f.from}_a_${f.to}.csv`; }
+    csv([['Data', 'Hora', 'Barbeiro', 'Serviço', 'Pagamento', 'Valor', 'Lançado por'], ...list.slice().sort((a, b) => a.at - b.at).map((a) => [fmtDate(a.date), a.time, userById(a.userId)?.name || '', a.serviceName, PAY[a.pay]?.label || '', (Number(a.price) || 0).toFixed(2).replace('.', ','), a.by && a.by !== a.userId ? userById(a.by)?.name || '' : ''])], name);
+  },
+  exportPonto(el) {
+    let from, to, op = '';
+    if (el.dataset.rep) { [from, to] = reportRange(); op = S.report.op; } else { from = addDays(S.pontoDate, -30); to = S.pontoDate; }
+    const list = db.shifts.filter((s) => s.date >= from && s.date <= to && (!op || s.userId === op)).sort((a, b) => a.in - b.in);
+    csv([['Data', 'Barbeiro', 'Entrada', 'Saída', 'Minutos', 'Horas', 'Encerrado por'], ...list.map((s) => [fmtDate(s.date), userById(s.userId)?.name || '', hm(s.in), s.out ? hm(s.out) : 'aberto', Math.round(shiftMin(s)), (shiftMin(s) / 60).toFixed(2).replace('.', ','), { auto: 'automático', chefe: 'chefe', operador: 'barbeiro' }[s.closedBy] || ''])], `ponto_${from}_a_${to}.csv`);
+  },
+
+  /* ponto */
+  async endDay() {
+    S.menuOpen = false;
+    const sh = openShift(me.id);
+    if (!(await ask(sh ? `Encerrar o seu expediente agora? Você entrou às <b>${hm(sh.in)}</b> (${fmtMin(shiftMin(sh))}).` : 'Sair do sistema?', 'Encerrar', true))) return;
+    if (sh) endShift(sh, 'operador');
+    save(); toast(sh ? `Expediente encerrado: ${fmtMin(shiftMin(sh))} hoje` : 'Até logo!'); logout();
+  },
+  async chefeEndShift(el) {
+    const s = db.shifts.find((x) => x.id === el.dataset.id); if (!s) return;
+    if (!(await ask(`Encerrar agora o expediente de <b>${esc(userById(s.userId)?.name)}</b>?`, 'Encerrar', true))) return;
+    endShift(s, 'chefe'); save(); render();
+  },
+  pontoDay(el) { const d = addDays(S.pontoDate, Number(el.dataset.k)); if (d <= today()) { S.pontoDate = d; render(); } },
+  editShifts(el) { editShiftsForm(el.dataset.u); },
+  saveShifts(el) {
+    const list = dayShifts(el.dataset.u, S.pontoDate);
+    for (const s of list) {
+      const i = val('shIn_' + s.id), o = val('shOut_' + s.id);
+      if (!i) return toast('Informe a entrada', 'err');
+      const base = parseISO(s.date).getTime();
+      const tin = base + toMin(i) * 60000; const tout = o ? base + toMin(o) * 60000 : null;
+      if (tout && tout <= tin) return toast('A saída precisa ser depois da entrada', 'err');
+      s.in = tin; if (tout) { s.out = tout; s.closedBy = s.closedBy || 'chefe'; } else if (s.date !== today()) return toast('Informe a saída', 'err'); else s.out = null;
+    }
+    addAct(`corrigiu o ponto de ${firstName(userById(el.dataset.u))}`); save(); closeModal(); render(); toast('Ponto corrigido');
+  },
+
+  /* avisos */
+  composeNotif() { composeNotifForm(); },
+  sendNotif() {
+    const to = val('nTo'), body = val('nBody');
+    if (!body) return toast('Escreva a mensagem', 'err');
+    const u = userById(to);
+    notify(to, `Aviso de ${firstName(me)}`, body, 'msg');
+    addAct(`enviou um aviso para ${u ? firstName(u) : 'a equipe'}`);
+    save(); closeModal(); render(); toast('Aviso enviado');
+  },
+  async enableNotif() {
+    if (!('Notification' in window)) return toast('Este navegador não tem notificações. No iPhone, adicione à Tela de Início.', 'err');
+    const p = await Notification.requestPermission();
+    if (p === 'granted') { toast('Notificações ativadas'); showSystemNotif({ id: 'teste', title: db.settings.company, body: 'Pronto! Você vai receber os avisos aqui.' }); }
+    else toast('Permissão negada', 'err');
+    if ($('#modalBg') && !$('.tut')) renderLater = true; else if ($('.tut')) { const b = $('.tut [data-act="enableNotif"]'); if (b) b.remove(); } else render();
+  },
+  testNotif() { showSystemNotif({ id: 'teste' + Date.now(), title: db.settings.company, body: 'Notificação de teste ✂️' }); },
 
   /* tarefas */
   taskMode(el) { S.taskMode = el.dataset.k; render(); },
@@ -1001,259 +1345,135 @@ const A = {
   editTask(el) { const t = taskById(el.dataset.id); if (t && me.role === 'chefe') taskForm(t); },
   openTask(el) { const t = taskById(el.dataset.id); if (t) taskDetail(t); },
   saveTask(el) {
-    const title = val('tTitle');
-    if (!title) return toast('Dê um título para a tarefa', 'err');
-    const data = { title, desc: val('tDesc'), assignedTo: val('tOp'), serviceId: val('tSvc'), priority: val('tPrio'), due: val('tDue'), status: val('tStatus') };
+    const title = val('tTitle'); if (!title) return toast('Dê um título para a tarefa', 'err');
+    const data = { title, desc: val('tDesc'), assignedTo: val('tOp'), priority: val('tPrio'), due: val('tDue'), status: val('tStatus') };
     let t = taskById(el.dataset.id);
-    if (t) {
-      const prevOp = t.assignedTo, prevSt = t.status;
-      Object.assign(t, data);
-      if (prevOp !== t.assignedTo) t.seen = false;
-      if (prevSt !== t.status) applyStatusSide(t, prevSt);
-      addAct(`editou a tarefa “${title}”`);
-    } else {
-      t = Object.assign({ id: uid(), createdBy: me.id, createdAt: Date.now(), comments: [], seen: false }, data);
-      applyStatusSide(t, 'pendente');
-      db.tasks.unshift(t);
-      const u = userById(t.assignedTo);
-      addAct(`criou a tarefa “${title}”${u ? ' para ' + u.name.split(' ')[0] : ''}`);
-    }
+    const prevTo = t ? t.assignedTo : '';
+    if (t) { const ps = t.status; Object.assign(t, data); if (prevTo !== t.assignedTo) t.seen = false; if (ps !== t.status) applyStatusSide(t, ps); addAct(`editou a tarefa “${title}”`); }
+    else { t = Object.assign({ id: uid(), createdBy: me.id, createdAt: Date.now(), comments: [], seen: false }, data); applyStatusSide(t, 'pendente'); db.tasks.unshift(t); const u = userById(t.assignedTo); addAct(`criou a tarefa “${title}”${u ? ' para ' + firstName(u) : ''}`); }
+    if (t.assignedTo && t.assignedTo !== prevTo && t.assignedTo !== me.id) notify(t.assignedTo, 'Nova tarefa para você', title + (t.due ? ` · prazo ${fmtDate(t.due)}` : ''), 'task');
     save(); closeModal(); render(); toast('Tarefa salva');
   },
   async delTask(el) {
     const t = taskById(el.dataset.id); if (!t) return;
-    if (!(await ask(`Excluir a tarefa <b>${esc(t.title)}</b>? Os registros ligados a ela continuam salvos.`, 'Excluir', true))) return;
-    db.tasks = db.tasks.filter((x) => x.id !== t.id);
-    db.logs.forEach((l) => { if (l.taskId === t.id) l.taskId = ''; });
-    addAct(`excluiu a tarefa “${t.title}”`);
-    save(); render(); toast('Tarefa excluída');
+    if (!(await ask(`Excluir a tarefa <b>${esc(t.title)}</b>?`, 'Excluir', true))) return;
+    db.tasks = db.tasks.filter((x) => x.id !== t.id); addAct(`excluiu a tarefa “${t.title}”`); save(); render();
   },
   taskStatus(el) {
     const t = taskById(el.dataset.id); if (!t) return;
     const prev = t.status; t.status = el.dataset.s; applyStatusSide(t, prev);
     addAct(`${{ andamento: prev === 'concluida' ? 'reabriu' : 'iniciou', concluida: 'concluiu' }[t.status] || 'alterou'} a tarefa “${t.title}”`);
+    if (t.status === 'concluida' && me.role !== 'chefe') notify('chefe', `${firstName(me)} concluiu uma tarefa`, t.title, 'done');
     save(); render(); taskDetail(t);
-    if (t.status === 'concluida' && t.assignedTo === me.id) toast('Tarefa concluída! Não esqueça de registrar o que fez.');
   },
   addComment(el) {
     const t = taskById(el.dataset.id); const text = val('cText'); if (!t || !text) return;
     (t.comments = t.comments || []).push({ userId: me.id, at: Date.now(), text });
-    addAct(`comentou em “${t.title}”`);
     save(); render(); taskDetail(t);
-  },
-
-  /* registros */
-  newLog(el) { closeModal(); logForm(null, el?.dataset?.task ? { taskId: el.dataset.task, serviceId: taskById(el.dataset.task)?.serviceId || '' } : {}); },
-  editLog(el) { const l = logById(el.dataset.id); if (l) logForm(l); },
-  saveLog(el) {
-    const description = val('lDesc');
-    if (!description) return toast('Descreva o que você fez', 'err');
-    const date = val('lDate') || today();
-    const start = val('lStart'), end = val('lEnd');
-    let minutes = 0;
-    const typed = parseInt(val('lMin'), 10) || 0;
-    if (start && end) { minutes = toMin(end) - toMin(start); if (minutes < 0) minutes += 1440; if (!minutes) minutes = typed; }
-    else minutes = typed;
-    if (!minutes) return toast('Informe início e fim, ou a duração em minutos', 'err');
-    if (minutes > 16 * 60) return toast('Duração acima de 16h. Confira os horários.', 'err');
-    const chefe = me.role === 'chefe';
-    const userId = chefe ? (val('lUser') || me.id) : me.id;
-    const hasTimes = start && end && start !== end;
-    const data = { userId, date, start: hasTimes ? start : '', end: hasTimes ? end : '', minutes, serviceId: val('lSvc'), taskId: val('lTask'), description };
-    let l = logById(el.dataset.id);
-    if (l) {
-      if (!chefe && l.status === 'aprovado') return toast('Registro já aprovado não pode ser alterado', 'err');
-      Object.assign(l, data);
-      if (!chefe && l.status === 'ajustar') { l.status = 'enviado'; addAct('corrigiu um registro e reenviou'); } else addAct('editou um registro');
-    } else {
-      l = Object.assign({ id: uid(), createdAt: Date.now(), status: chefe ? 'aprovado' : 'enviado', reviewedBy: chefe ? me.id : '', bossNote: '' }, data);
-      db.logs.push(l);
-      addAct(chefe && userId !== me.id ? `lançou um registro para ${userById(userId).name.split(' ')[0]}` : `registrou ${fmtMin(minutes)} de atividade`);
-    }
-    const t = taskById(data.taskId);
-    if (t) {
-      if ($('#lDone')?.checked && isOpen(t)) { const p = t.status; t.status = 'concluida'; applyStatusSide(t, p); addAct(`concluiu a tarefa “${t.title}”`); }
-      else if (t.status === 'pendente') { t.status = 'andamento'; t.startedAt = t.startedAt || Date.now(); }
-    }
-    save(); closeModal(); render(); toast(chefe ? 'Registro salvo' : 'Registro enviado para o chefe');
-  },
-  async delLog(el) {
-    const l = logById(el.dataset.id); if (!l) return;
-    if (!(await ask('Excluir este registro?', 'Excluir', true))) return;
-    db.logs = db.logs.filter((x) => x.id !== l.id); addAct('excluiu um registro'); save(); render();
-  },
-  approveLog(el) {
-    const l = logById(el.dataset.id); if (!l) return;
-    l.status = 'aprovado'; l.reviewedBy = me.id; l.reviewedAt = Date.now();
-    addAct(`aprovou um registro de ${userById(l.userId)?.name.split(' ')[0] || '—'}`); save(); render(); toast('Registro aprovado');
-  },
-  reviewLog(el) { const l = logById(el.dataset.id); if (l) reviewForm(l); },
-  reviewSave(el) {
-    const l = logById(el.dataset.id); if (!l) return;
-    const note = val('rNote'); const s = el.dataset.s;
-    if (s === 'ajustar' && !note) return toast('Escreva o que precisa ser ajustado', 'err');
-    l.status = s; l.bossNote = note; l.reviewedBy = me.id; l.reviewedAt = Date.now();
-    addAct(`${s === 'aprovado' ? 'aprovou' : 'pediu ajuste em'} um registro de ${userById(l.userId)?.name.split(' ')[0] || '—'}`);
-    save(); closeModal(); render(); toast(s === 'aprovado' ? 'Registro aprovado' : 'Pedido de ajuste enviado');
-  },
-  async approveAll() {
-    const f = S.logFilter;
-    const list = db.logs.filter((l) => l.status === 'enviado' && (!f.op || l.userId === f.op) && (!f.from || l.date >= f.from) && (!f.to || l.date <= f.to));
-    if (!list.length) return;
-    if (!(await ask(`Aprovar ${plural(list.length, 'registro', 'registros')} aguardando revisão?`, 'Aprovar todos'))) return;
-    list.forEach((l) => { l.status = 'aprovado'; l.reviewedBy = me.id; l.reviewedAt = Date.now(); });
-    addAct(`aprovou ${plural(list.length, 'registro', 'registros')}`); save(); render(); toast('Registros aprovados');
-  },
-
-  /* cronômetro */
-  timerStart() {
-    db.timers[me.id] = { start: Date.now(), serviceId: val('tmSvc'), taskId: val('tmTask'), desc: val('tmDesc') };
-    const t = taskById(val('tmTask'));
-    if (t && t.status === 'pendente') { t.status = 'andamento'; t.startedAt = Date.now(); }
-    addAct('iniciou o cronômetro'); save(); render();
-  },
-  timerStop() {
-    const tm = db.timers[me.id]; if (!tm) return;
-    const st = new Date(tm.start);
-    const minutes = Math.max(1, Math.round((Date.now() - tm.start) / 60000));
-    delete db.timers[me.id]; save(); render();
-    const sameDay = isoDate(st) === today();
-    logForm(null, { date: isoDate(st), start: sameDay ? `${z(st.getHours())}:${z(st.getMinutes())}` : '', end: sameDay ? nowTime() : '', minutes, serviceId: tm.serviceId, taskId: tm.taskId, description: tm.desc });
-    if (!sameDay) setTimeout(() => { const m = $('#lMin'); if (m) m.value = minutes; }, 0);
-  },
-  async timerCancel() {
-    if (!(await ask('Descartar o tempo do cronômetro?', 'Descartar', true))) return;
-    delete db.timers[me.id]; save(); render();
   },
 
   /* equipe */
   newUser() { if (me.role === 'chefe') userForm(); },
   editUser(el) { const u = userById(el.dataset.id); if (u) userForm(u); },
+  inviteUser(el) { const u = userById(el.dataset.id); if (u) inviteModal(u); },
+  copyInvite() { copyText($('#invText').value).then(() => toast('Convite copiado')); },
   pickColor(el) { $$('#uColors button').forEach((b) => b.classList.toggle('on', b === el)); $('#uColor').value = el.dataset.c; },
-  async saveUser(el) {
-    const name = val('uName'); const pin = val('uPin'); const pin2 = val('uPin2');
-    const role = val('uRole'); const active = $('#uActive').checked;
-    let u = userById(el.dataset.id);
+  saveUser(el) {
+    const name = val('uName');
     if (!name) return toast('Digite o nome', 'err');
-    if (!u || pin) {
-      if (!validPin(pin)) return toast('O PIN precisa ter 4 números', 'err');
-      if (pin !== pin2) return toast('Os PINs não são iguais', 'err');
-    }
-    if (u) {
-      const willLoseChefe = u.role === 'chefe' && u.active && (role !== 'chefe' || !active) && activeChefes().length <= 1;
-      if (willLoseChefe) return toast('É preciso ter pelo menos um chefe ativo', 'err');
-      if (u.id === me.id && (!active || role !== 'chefe')) {
-        if (!(await ask('Você está tirando o seu próprio acesso de chefe. Continuar? Você será desconectado.', 'Continuar', true))) return;
-      }
-    }
-    const data = { name, cargo: val('uCargo'), role, color: val('uColor') || COLORS[0], active };
-    if (u) {
-      Object.assign(u, data);
-      if (pin) u.pinHash = await hashPin(pin, u.id);
-      addAct(`atualizou o cadastro de ${name.split(' ')[0]}`);
-    } else {
-      const id = uid();
-      u = Object.assign({ id, createdAt: Date.now(), pinHash: await hashPin(pin, id) }, data);
-      db.users.push(u);
-      addAct(`cadastrou ${name.split(' ')[0]} como ${role}`);
-    }
+    let u = userById(el.dataset.id);
+    const isNew = !u;
+    if (isNew && operators(true).some((x) => x.name.toLowerCase() === name.toLowerCase())) return toast('Já existe um barbeiro com esse nome', 'err');
+    const data = { name, cargo: val('uCargo') || 'Barbeiro', color: val('uColor') || COLORS[0], metaDia: parseInt(val('uMetaDia'), 10) || null, metaMes: parseInt(val('uMetaMes'), 10) || null };
+    if (u) { Object.assign(u, data); const ch = $('#uActive'); if (ch) u.active = ch.checked; addAct(`atualizou o cadastro de ${firstName(u)}`); }
+    else { u = Object.assign({ id: uid(), role: 'operador', active: true, createdAt: Date.now() }, data); db.users.push(u); addAct(`cadastrou ${firstName(u)}`); notify(u.id, `Bem-vindo(a) à ${db.settings.company}!`, 'Toque no serviço ao terminar cada atendimento e escolha a forma de pagamento.', 'team'); }
+    if (!u.active) { const s = openShift(u.id); if (s) endShift(s, 'chefe'); }
     save(); closeModal();
-    if (u.id === me.id && (!u.active || u.role !== 'chefe')) { logout(); return; }
-    me = userById(me.id);
-    render(); toast('Cadastro salvo');
-  },
-  resetPin(el) {
-    const u = userById(el.dataset.id); if (!u) return;
-    openModal(`${modalHead('Definir PIN')}
-      <div class="person" style="margin-bottom:16px">${avatar(u)}<div><b>${esc(u.name)}</b><small>${u.role === 'chefe' ? 'Chefe' : 'Operador'}</small></div></div>
-      <div class="grid2"><div class="field"><label>Novo PIN (4 números)</label><input class="input" id="rpPin" type="password" inputmode="numeric" maxlength="4"></div>
-      <div class="field"><label>Repita</label><input class="input" id="rpPin2" type="password" inputmode="numeric" maxlength="4"></div></div>
-      <p style="font-size:12px;color:var(--muted)">Passe o novo PIN pessoalmente para ${esc(u.name.split(' ')[0])}.</p>
-      <div class="modal-f"><button class="btn" data-act="closeModal">Cancelar</button><button class="btn primary" data-act="savePin" data-id="${u.id}">${ic('key')} Salvar PIN</button></div>`);
-  },
-  async savePin(el) {
-    const u = userById(el.dataset.id); const p = val('rpPin');
-    if (!validPin(p)) return toast('O PIN precisa ter 4 números', 'err');
-    if (p !== val('rpPin2')) return toast('Os PINs não são iguais', 'err');
-    u.pinHash = await hashPin(p, u.id); delete S.attempts[u.id];
-    addAct(`redefiniu o PIN de ${u.name.split(' ')[0]}`); save(); closeModal(); toast('PIN atualizado');
+    if (me.role === 'chefe' && u.id === me.id && !u.active) { logout(); return; }
+    me = userById(me.id); render();
+    if (isNew) inviteModal(u); else toast('Cadastro salvo');
   },
   async delUser(el) {
     const u = userById(el.dataset.id); if (!u || u.id === me.id) return;
     if (u.role === 'chefe' && u.active && activeChefes().length <= 1) return toast('É preciso ter pelo menos um chefe ativo', 'err');
-    const n = db.logs.filter((l) => l.userId === u.id).length;
-    if (!(await ask(`Excluir <b>${esc(u.name)}</b>?${n ? ` Os ${n} registros dessa pessoa continuam no histórico. Se preferir, apenas desative o cadastro.` : ''}`, 'Excluir', true))) return;
+    if (!(await ask(`Excluir <b>${esc(u.name)}</b>? Ele(a) some da lista para entrar. Os atendimentos e o ponto continuam no histórico.`, 'Excluir', true))) return;
+    const s = openShift(u.id); if (s) endShift(s, 'chefe');
     db.users = db.users.filter((x) => x.id !== u.id);
     db.tasks.forEach((t) => { if (t.assignedTo === u.id) t.assignedTo = ''; });
-    delete db.timers[u.id];
-    addAct(`excluiu o cadastro de ${u.name.split(' ')[0]}`); save(); render(); toast('Cadastro excluído');
+    addAct(`excluiu o cadastro de ${firstName(u)}`); save(); closeModal(); render(); toast('Barbeiro excluído');
   },
-  viewUser(el) { S.logFilter.op = el.dataset.id; S.logFilter.status = ''; S.view = 'registros'; render(); },
-  teamRole(el) { S.teamFilter.role = el.dataset.k; render(); },
+  viewUser(el) { S.atFilter = { op: el.dataset.id, svc: '', pay: '', from: monthStart(), to: today() }; S.view = 'atendimentos'; render(); },
 
   /* serviços */
   newSvc() { svcForm(); },
   editSvc(el) { const s = svcById(el.dataset.id); if (s) svcForm(s); },
   saveSvc(el) {
     const name = val('sName'); if (!name) return toast('Digite o nome do serviço', 'err');
-    const data = { name, desc: val('sDesc'), color: val('uColor') || COLORS[0] };
+    const data = { name, emoji: val('sEmoji'), price: parseFloat(val('sPrice').replace(',', '.')) || 0, color: val('uColor') || COLORS[0], active: $('#sActive').checked };
     const s = svcById(el.dataset.id);
-    if (s) Object.assign(s, data); else db.services.push(Object.assign({ id: uid() }, data));
+    if (s) Object.assign(s, data); else db.services.push(Object.assign({ id: uid(), order: db.services.length, desc: '' }, data));
     addAct(`${s ? 'editou' : 'criou'} o serviço “${name}”`); save(); closeModal(); render(); toast('Serviço salvo');
   },
   async delSvc(el) {
     const s = svcById(el.dataset.id); if (!s) return;
-    if (!(await ask(`Excluir o serviço <b>${esc(s.name)}</b>? Tarefas e registros ficam sem serviço.`, 'Excluir', true))) return;
-    db.services = db.services.filter((x) => x.id !== s.id);
-    db.tasks.forEach((t) => { if (t.serviceId === s.id) t.serviceId = ''; });
-    db.logs.forEach((l) => { if (l.serviceId === s.id) l.serviceId = ''; });
+    const used = db.atend.some((a) => a.serviceId === s.id);
+    if (!(await ask(`Excluir o serviço <b>${esc(s.name)}</b>?${used ? ' Os atendimentos já feitos continuam no histórico. Para só esconder o botão, edite e desmarque “Mostrar como botão”.' : ''}`, 'Excluir', true))) return;
+    db.services = db.services.filter((x) => x.id !== s.id); save(); render();
+  },
+  moveSvc(el) {
+    const list = db.services.slice().sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+    const i = list.findIndex((s) => s.id === el.dataset.id); const j = i + Number(el.dataset.k);
+    if (j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]]; list.forEach((s, k) => { s.order = k; });
     save(); render();
   },
+  addDefaults() { if (ensureDefaultServices()) { addAct('criou os serviços padrão'); save(); render(); toast('Serviços criados'); } },
 
   /* relatórios */
   repPeriod(el) { S.report.period = el.dataset.k; render(); },
-  exportCsv() {
-    const [from, to] = reportRange();
-    const r = S.report;
-    const rows = [['Data', 'Pessoa', 'Início', 'Fim', 'Minutos', 'Horas', 'Serviço', 'Tarefa', 'Descrição', 'Status', 'Comentário do chefe']];
-    db.logs.filter((l) => l.date >= from && l.date <= to && (!r.op || l.userId === r.op)).sort((a, b) => a.date.localeCompare(b.date))
-      .forEach((l) => rows.push([fmtDate(l.date), userById(l.userId)?.name || '', l.start, l.end, l.minutes, (l.minutes / 60).toFixed(2).replace('.', ','), svcById(l.serviceId)?.name || '', taskById(l.taskId)?.title || '', l.description, LOG_T[l.status], l.bossNote || '']));
-    const csv = '﻿' + rows.map((row) => row.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
-    download(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `registros_${from}_a_${to}.csv`);
-  },
   print() { window.print(); },
 
   /* ajustes */
-  async changeMyPin() {
-    const cur = val('pinCur'), p = val('pinNew'), p2 = val('pinNew2');
-    if ((await hashPin(cur, me.id)) !== me.pinHash) return toast('PIN atual incorreto', 'err');
-    if (!validPin(p)) return toast('O novo PIN precisa ter 4 números', 'err');
-    if (p !== p2) return toast('Os PINs não são iguais', 'err');
-    me.pinHash = await hashPin(p, me.id); addAct('trocou o próprio PIN'); save(); render(); toast('PIN alterado');
-  },
   saveSettings() {
-    db.settings.company = val('stCompany') || 'Minha Empresa';
-    db.settings.dailyGoal = Math.min(24, Math.max(1, parseFloat(val('stGoal')) || 8));
-    db.settings.lockMinutes = Math.min(240, Math.max(0, parseInt(val('stLock'), 10) || 0));
+    const st = db.settings;
+    const open = val('stOpen') || '09:00', close = val('stClose') || '23:59';
+    if (toMin(close) <= toMin(open)) return toast('O horário de fechar precisa ser depois do de abrir', 'err');
+    st.company = val('stCompany') || 'Minha Barbearia';
+    st.metaDia = Math.max(1, parseInt(val('stMetaDia'), 10) || 10);
+    st.metaMes = Math.max(1, parseInt(val('stMetaMes'), 10) || 250);
+    st.openTime = open; st.closeTime = close;
+    st.lockMinutes = Math.min(240, Math.max(0, parseInt(val('stLock'), 10) || 0));
+    const nm = val('stMyName'); if (nm) me.name = nm;
     save(); render(); toast('Ajustes salvos');
   },
-  exportJson() { download(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }), `backup_gestao_${today()}.json`); },
+  async saveCodes() {
+    const c = val('newChefeCode'), o = val('newOpCode');
+    if (!c && !o) return toast('Digite pelo menos uma nova senha', 'err');
+    if ((c && !validPin(c)) || (o && !validPin(o))) return toast('A senha precisa ter 4 números', 'err');
+    if (c && o && c === o) return toast('As senhas de chefe e operador precisam ser diferentes', 'err');
+    if (o && !c && (await codeHash(o)) === (db.settings.chefeHash || (await codeHash(DEFAULT_CHEFE_CODE)))) return toast('Essa já é a senha dos chefes', 'err');
+    if (c && !o && c === db.settings.opCode) return toast('Essa já é a senha dos operadores', 'err');
+    if (c) db.settings.chefeHash = await codeHash(c);
+    if (o) db.settings.opCode = o;
+    addAct('trocou as senhas de acesso'); save(); render(); toast('Senhas atualizadas');
+  },
+  exportJson() { download(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }), `backup_barbearia_${today()}.json`); },
   importJson() { $('#importFile').click(); },
   async wipeAll() {
-    if (!(await ask(`Apagar <b>todos</b> os dados (equipe, tarefas, registros)?${cloud ? ' Isso apaga também no banco online, <b>em todos os celulares</b>.' : ''} Isso não pode ser desfeito. Exporte um backup antes.`, 'Apagar tudo', true))) return;
-    db = emptyDb(); save(); if (cloud) { await cloudPush(); disconnectCloud(); } localStorage.removeItem(SKEY); me = null; S.login = { step: 'setup', userId: null, pin: '', msg: '' }; render();
+    if (!(await ask(`Apagar <b>todos</b> os dados?${cloud ? ' Isso apaga também no banco online, <b>em todos os celulares</b>.' : ''} Não pode ser desfeito.`, 'Apagar tudo', true))) return;
+    db = emptyDb(); save(); if (cloud) { await cloudPush(); disconnectCloud(); } localStorage.removeItem(SKEY); me = null; S.login = { step: 'home', role: '', pin: '', msg: '' }; render();
   },
 };
 
-/* ---------- mudanças de campos ---------- */
 const C = {
   taskOp(el) { S.taskFilter.op = el.value; render(); },
-  taskSvc(el) { S.taskFilter.svc = el.value; render(); },
   taskPrio(el) { S.taskFilter.prio = el.value; render(); },
-  logOp(el) { S.logFilter.op = el.value; render(); },
-  logStatus(el) { S.logFilter.status = el.value; render(); },
-  logFrom(el) { S.logFilter.from = el.value; render(); },
-  logTo(el) { S.logFilter.to = el.value; render(); },
+  atOp(el) { S.atFilter.op = el.value; render(); },
+  atSvc(el) { S.atFilter.svc = el.value; render(); },
+  atPay(el) { S.atFilter.pay = el.value; render(); },
+  atFrom(el) { S.atFilter.from = el.value; render(); },
+  atTo(el) { S.atFilter.to = el.value; render(); },
+  pontoDate(el) { if (el.value) { S.pontoDate = el.value; render(); } },
   repFrom(el) { S.report.from = el.value; render(); },
   repTo(el) { S.report.to = el.value; render(); },
   repOp(el) { S.report.op = el.value; render(); },
@@ -1263,10 +1483,10 @@ const C = {
     rd.onload = async () => {
       try {
         const d = JSON.parse(rd.result);
-        if (!d || !Array.isArray(d.users) || !d.users.some((u) => u.role === 'chefe')) throw new Error('arquivo inválido');
-        if (!(await ask(`Substituir os dados atuais pelo backup (${plural(d.users.length, 'pessoa', 'pessoas')}, ${plural((d.logs || []).length, 'registro', 'registros')})?`, 'Importar', true))) return;
+        if (!d || !Array.isArray(d.users)) throw new Error('arquivo inválido');
+        if (!(await ask(`Substituir os dados atuais pelo backup (${plural(d.users.length, 'pessoa', 'pessoas')})?`, 'Importar', true))) return;
         db = Object.assign(emptyDb(), d, { settings: Object.assign(emptyDb().settings, d.settings) });
-        save(); logout(); toast('Backup importado. Entre com o seu PIN.');
+        save(); logout(); toast('Backup importado. Entre novamente.');
       } catch (e) { toast('Arquivo de backup inválido', 'err'); }
     };
     rd.readAsText(f);
@@ -1276,7 +1496,6 @@ const I = {
   taskQ(el) { S.taskFilter.q = el.value; render(); },
   teamQ(el) { S.teamFilter.q = el.value; render(); },
 };
-
 function applyStatusSide(t, prev) {
   if (t.status === 'andamento' && !t.startedAt) t.startedAt = Date.now();
   if (t.status === 'concluida' && prev !== 'concluida') t.doneAt = Date.now();
@@ -1286,158 +1505,131 @@ function download(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+function csv(rows, name) {
+  const txt = '﻿' + rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  download(new Blob([txt], { type: 'text/csv;charset=utf-8' }), name);
+}
 
-/* ---------- PIN / sessão ---------- */
+/* ---------- Senha / sessão ---------- */
 async function pinInput(k) {
   const L = S.login;
-  if (L.step !== 'pin' || L.busy) return;
-  const lock = S.attempts[L.userId];
+  if (L.step !== 'code' || L.busy) return;
+  const lock = S.attempts[L.role];
   if (lock && lock.until > Date.now()) { render(); return; }
   if (k === 'del') L.pin = L.pin.slice(0, -1);
-  else if (k === 'ok') { /* tenta abaixo */ } else if (/^\d$/.test(k) && L.pin.length < 4) L.pin += k;
+  else if (/^\d$/.test(k) && L.pin.length < 4) L.pin += k;
+  else if (k !== 'ok') return;
   L.msg = '';
   updatePinDots();
-  if (L.pin.length === 4) {
-    L.busy = true;
-    const u = userById(L.userId);
-    const ok = u && (await hashPin(L.pin, u.id)) === u.pinHash;
-    L.busy = false;
-    if (ok) { delete S.attempts[u.id]; loginAs(u); return; }
-    const a = S.attempts[L.userId] = S.attempts[L.userId] || { count: 0, until: 0 };
+  if (L.pin.length < 4) { if (k === 'ok') { L.msg = 'Digite os 4 números'; updatePinDots(); } return; }
+  L.busy = true;
+  let ok;
+  if (L.role === 'chefe') ok = (await codeHash(L.pin)) === (db.settings.chefeHash || (await codeHash(DEFAULT_CHEFE_CODE)));
+  else ok = L.pin === String(db.settings.opCode || DEFAULT_OP_CODE);
+  L.busy = false;
+  if (!ok) {
+    const a = S.attempts[L.role] = S.attempts[L.role] || { count: 0, until: 0 };
     a.count++;
     if (a.count >= 5) { a.until = Date.now() + 30000; a.count = 0; L.msg = ''; }
-    else L.msg = `PIN incorreto. ${5 - a.count} tentativa(s) restante(s).`;
-    L.pin = '';
-    render();
-    const dots = $('#pinDots'); if (dots) { dots.classList.add('shake'); }
+    else L.msg = `Senha incorreta. ${5 - a.count} tentativa(s) restante(s).`;
+    L.pin = ''; render();
+    $('#pinDots')?.classList.add('shake');
+    if (navigator.vibrate) navigator.vibrate(120);
+    return;
   }
+  delete S.attempts[L.role];
+  L.ok = true;
+  if (L.role === 'chefe') {
+    let list = activeChefes();
+    if (!list.length) {
+      const id = uid();
+      db.users.push({ id, name: 'Chefe', cargo: 'Dono', role: 'chefe', color: COLORS[0], active: true, createdAt: Date.now() });
+      ensureDefaultServices(); addAct('abriu o sistema pela primeira vez', id); save();
+      list = activeChefes();
+    }
+    if (list.length === 1) { loginAs(list[0]); return; }
+    L.step = 'pick'; L.pin = ''; render(); return;
+  }
+  if (!withinHours()) { L.pin = ''; L.msg = `Fora do horário. O sistema funciona ${hoursText()}.`; render(); return; }
+  if (!operators().length) { L.pin = ''; L.msg = cloud ? 'Nenhum barbeiro cadastrado. Peça ao chefe para convidar você.' : 'Nenhum barbeiro aqui. Abra o link de convite que o chefe enviou.'; render(); return; }
+  L.step = 'pick'; L.pin = ''; render();
 }
 function updatePinDots() {
-  const dots = $$('#pinDots i'); dots.forEach((d, i) => d.classList.toggle('on', i < S.login.pin.length));
+  $$('#pinDots i').forEach((d, i) => d.classList.toggle('on', i < S.login.pin.length));
   const m = $('#pinMsg'); if (m) m.textContent = S.login.msg;
 }
 function loginAs(u) {
   me = u; u.lastLogin = Date.now();
-  addAct('entrou no sistema', u.id); save();
-  S.view = defaultView(); S.menuOpen = false; lastActivity = Date.now(); touchSession();
-  S.logFilter = { op: '', status: '', from: addDays(today(), -6), to: today() };
+  const started = startShift(u);
+  if (!started) addAct('entrou no sistema', u.id);
+  if (u.role === 'chefe' && !db.services.length) ensureDefaultServices();
+  save();
+  S.view = defaultView(); S.menuOpen = false; S.sideOpen = false; lastActivity = Date.now(); touchSession();
+  S.atFilter = { op: '', svc: '', pay: '', from: today(), to: today() };
   S.taskFilter = { q: '', op: '', svc: '', prio: '' };
+  S.pontoDate = today();
+  S.login = { step: 'home', role: '', pin: '', msg: '' };
   render();
-  toast(`Bem-vindo(a), ${u.name.split(' ')[0]}!`);
+  if (!localStorage.getItem('gestao.tut.' + u.id)) setTimeout(() => { if (me === u && !$('#modalBg')) tutorial(0); }, 500);
+  else toast(started ? `Bom trabalho, ${firstName(u)}! Entrada registrada às ${hm(openShift(u.id).in)}` : `Bem-vindo(a), ${firstName(u)}!`);
 }
 function logout() {
-  closeModal();
+  closeModal(true);
   me = null; localStorage.removeItem(SKEY);
-  S.login = { step: 'pick', userId: null, pin: '', msg: '' }; S.menuOpen = false; S.sideOpen = false;
+  S.login = { step: 'home', role: '', pin: '', msg: '' }; S.menuOpen = false; S.sideOpen = false;
   render();
 }
 
-/* ---------- modais extras ---------- */
-function bellModal() {
-  let items = [];
-  if (me.role === 'chefe') {
-    db.logs.filter((l) => l.status === 'enviado').forEach((l) => items.push({ ic: 'file', t: `${userById(l.userId)?.name || '—'} enviou um registro (${fmtMin(l.minutes)})`, s: fmtDate(l.date), act: `data-act="reviewLog" data-id="${l.id}"` }));
-    db.tasks.filter(isLate).forEach((t) => items.push({ ic: 'alert', t: `Tarefa atrasada: ${t.title}`, s: `prazo ${fmtDate(t.due)}`, act: `data-act="openTask" data-id="${t.id}"` }));
-  } else {
-    db.logs.filter((l) => l.userId === me.id && l.status === 'ajustar').forEach((l) => items.push({ ic: 'refresh', t: `Ajuste pedido: ${l.bossNote}`, s: fmtDate(l.date), act: `data-act="editLog" data-id="${l.id}"` }));
-    db.tasks.filter((t) => t.assignedTo === me.id && t.status === 'pendente' && !t.seen).forEach((t) => items.push({ ic: 'clipboard', t: `Nova tarefa: ${t.title}`, s: t.due ? 'prazo ' + fmtDate(t.due) : 'sem prazo', act: `data-act="openTask" data-id="${t.id}"` }));
-    db.tasks.filter((t) => t.assignedTo === me.id && isLate(t)).forEach((t) => items.push({ ic: 'alert', t: `Atrasada: ${t.title}`, s: 'prazo ' + fmtDate(t.due), act: `data-act="openTask" data-id="${t.id}"` }));
-  }
-  openModal(`${modalHead('Avisos')}
-    ${items.length ? items.map((x) => `<div class="log-item" style="cursor:pointer" ${x.act}><div class="stat-ic" style="background:var(--accent-soft);color:var(--accent);width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex-shrink:0">${ic(x.ic)}</div><div class="log-body"><p>${esc(x.t)}</p><small style="color:var(--muted)">${x.s}</small></div></div>`).join('') : emptyBox('bell', 'Nenhum aviso. Tudo em dia!')}`);
-}
-function searchModal() {
-  openModal(`${modalHead('Buscar')}<div class="search">${ic('search')}<input class="input" id="gSearch" placeholder="Tarefas, registros, pessoas…" style="width:100%"></div><div id="gResults" style="margin-top:12px"></div>`);
-  const inp = $('#gSearch'); inp.focus();
-  inp.addEventListener('input', () => {
-    const q = inp.value.trim().toLowerCase();
-    const out = $('#gResults');
-    if (q.length < 2) { out.innerHTML = ''; return; }
-    const chefe = me.role === 'chefe';
-    const tasks = db.tasks.filter((t) => (chefe || t.assignedTo === me.id) && (t.title + ' ' + (t.desc || '')).toLowerCase().includes(q)).slice(0, 8);
-    const logs = db.logs.filter((l) => (chefe || l.userId === me.id) && l.description.toLowerCase().includes(q)).slice(0, 8);
-    const people = chefe ? db.users.filter((u) => u.name.toLowerCase().includes(q)).slice(0, 5) : [];
-    out.innerHTML = [
-      ...people.map((u) => `<div class="log-item" style="cursor:pointer" data-act="editUser" data-id="${u.id}">${avatar(u, 'sm')}<div class="log-body"><p><b>${esc(u.name)}</b></p><small style="color:var(--muted)">${u.role}</small></div></div>`),
-      ...tasks.map((t) => `<div class="log-item" style="cursor:pointer" data-act="openTask" data-id="${t.id}"><div class="stat-ic" style="color:var(--accent)">${ic('clipboard')}</div><div class="log-body"><p><b>${esc(t.title)}</b></p><small style="color:var(--muted)">Tarefa · ${STATUS_T[t.status]}</small></div></div>`),
-      ...logs.map((l) => `<div class="log-item" style="cursor:pointer" data-act="${chefe ? 'reviewLog' : 'editLog'}" data-id="${l.id}"><div class="stat-ic" style="color:var(--purple)">${ic('file')}</div><div class="log-body"><p>${esc(l.description.slice(0, 80))}</p><small style="color:var(--muted)">Registro · ${esc(userById(l.userId)?.name || '')} · ${fmtDate(l.date)}</small></div></div>`),
-    ].join('') || emptyBox('search', 'Nada encontrado.');
-  });
-}
-function helpModal() {
-  openModal(`${modalHead('Como usar')}
-    <div style="font-size:13px;line-height:1.8;color:#4A5063">
-      <p><b>Entrar:</b> escolha o seu nome e digite o PIN de 4 números. Errou 5 vezes? Aguarde 30 segundos.</p>
-      <p><b>Chefe:</b> cadastra a equipe em <b>Equipe</b> (cada um com o seu PIN), cria os <b>Serviços</b>, distribui <b>Tarefas</b>, revisa os <b>Registros</b> (aprovar ou pedir ajuste) e acompanha os <b>Relatórios</b>.</p>
-      <p><b>Operador:</b> vê as tarefas recebidas, inicia e conclui cada uma, e registra o que fez, pelo cronômetro ou manualmente.</p>
-      <p><b>Segurança:</b> a tela bloqueia sozinha depois de ${db.settings.lockMinutes || '—'} minutos sem uso. Ao terminar, toque em <b>Sair</b>.</p>
-      <p><b>Dados:</b> ficam salvos neste navegador. O chefe pode exportar um backup em Ajustes.</p>
-    </div>`);
-}
-
-/* ---------- Dados de exemplo ---------- */
 async function seedDemo() {
-  if (!(await ask('Adicionar operadores, serviços, tarefas e registros de exemplo? Os seus dados atuais são mantidos.', 'Adicionar'))) return;
-  const svc = [['Atendimento', '#19A7D6'], ['Manutenção', '#F2522E'], ['Instalação', '#2DBE4E'], ['Suporte técnico', '#B44CEB'], ['Administrativo', '#E8A317']].map(([name, color]) => {
-    const ex = db.services.find((s) => s.name === name); if (ex) return ex;
-    const s = { id: uid(), name, color, desc: '' }; db.services.push(s); return s;
-  });
-  const people = [['Ana Souza', 'Técnica', '1111', '#B44CEB'], ['Bruno Lima', 'Técnico', '2222', '#19A7D6'], ['Carla Mendes', 'Atendente', '3333', '#2DBE4E'], ['Diego Rocha', 'Instalador', '4444', '#E8A317']];
+  if (!(await ask('Adicionar barbeiros, atendimentos e ponto de exemplo? Os seus dados atuais são mantidos.', 'Adicionar'))) return;
+  ensureDefaultServices();
+  [35, 55, 25, 15, 65].forEach((p, i) => { const s = db.services.find((x) => x.name === DEFAULT_SERVICES[i][0]); if (s && !s.price) s.price = p; });
+  const svcs = activeServices();
+  const people = [['Rafael Costa', '#7C5CFC'], ['Bruno Lima', '#16A5D8'], ['Diego Rocha', '#22B455'], ['Lucas Martins', '#E3A008']];
   const ops = [];
-  for (const [name, cargo, pin, color] of people) {
+  for (const [name, color] of people) {
     let u = db.users.find((x) => x.name === name);
-    if (!u) { const id = uid(); u = { id, name, cargo, role: 'operador', color, active: true, createdAt: Date.now(), pinHash: await hashPin(pin, id) }; db.users.push(u); }
+    if (!u) { u = { id: uid(), name, cargo: 'Barbeiro', role: 'operador', color, active: true, createdAt: Date.now() }; db.users.push(u); }
     ops.push(u);
   }
+  let seed = 11; const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  const weights = [0.4, 0.25, 0.15, 0.08, 0.12];
+  const pays = ['pix', 'pix', 'pix', 'debito', 'credito', 'dinheiro'];
+  const pick = () => { let r = rnd(), acc = 0; for (let i = 0; i < svcs.length; i++) { acc += weights[i] || 0.05; if (r <= acc) return svcs[i]; } return svcs[0]; };
   const t = today();
-  const tasks = [
-    ['Revisar equipamento da linha 2', 'Verificar correias e lubrificação.', 1, 0, 'alta', 1, 'pendente'],
-    ['Atender cliente Mercado Bom Preço', 'Ligar e agendar visita técnica.', 0, 2, 'media', 0, 'andamento'],
-    ['Instalar ponto de rede na sala 4', '', 2, 3, 'media', 3, 'pendente'],
-    ['Atualizar planilha de estoque', 'Conferir entradas da semana.', 4, 2, 'baixa', -2, 'pendente'],
-    ['Trocar filtro do compressor', '', 1, 1, 'alta', -1, 'andamento'],
-    ['Suporte remoto: impressora fiscal', 'Cliente relatou erro 32.', 3, 0, 'alta', 0, 'concluida'],
-    ['Instalação de câmeras: loja centro', '4 câmeras + DVR.', 2, 3, 'alta', 5, 'pendente'],
-    ['Organizar ferramentas do almoxarifado', '', 4, 1, 'baixa', 4, 'concluida'],
-    ['Retorno ao cliente: orçamento', '', 0, 2, 'media', 2, 'pendente'],
-  ];
-  tasks.forEach(([title, desc, s, o, priority, due, status], i) => {
-    const task = { id: uid(), title, desc, serviceId: svc[s].id, assignedTo: ops[o].id, priority, due: addDays(t, due), status, createdBy: me.id, createdAt: Date.now() - (i + 2) * 86400000, comments: [], seen: false };
-    if (status !== 'pendente') task.startedAt = Date.now() - 86400000;
-    if (status === 'concluida') task.doneAt = Date.now() - (i % 3) * 86400000;
-    db.tasks.push(task);
-  });
-  const descs = ['Atendimento ao cliente por telefone e registro do chamado', 'Manutenção preventiva no equipamento, troca de peças desgastadas', 'Instalação e testes finais, cliente orientado', 'Suporte remoto, problema resolvido', 'Organização de estoque e conferência de notas', 'Visita técnica, diagnóstico feito e orçamento enviado'];
-  let seed = 7; const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
   for (let d = 6; d >= 0; d--) {
     const date = addDays(t, -d);
-    const dow = parseISO(date).getDay();
-    if (dow === 0) continue;
-    ops.forEach((u, oi) => {
-      let start = 8 * 60 + Math.floor(rnd() * 3) * 15;
-      const n = 2 + Math.floor(rnd() * 3);
-      for (let k = 0; k < n; k++) {
-        const dur = 45 + Math.floor(rnd() * 8) * 15;
-        const end = start + dur;
-        const si = Math.floor(rnd() * svc.length);
-        const status = d > 1 ? (rnd() > 0.15 ? 'aprovado' : 'ajustar') : 'enviado';
-        db.logs.push({ id: uid(), userId: u.id, date, start: `${z(Math.floor(start / 60))}:${z(start % 60)}`, end: `${z(Math.floor(end / 60))}:${z(end % 60)}`, minutes: dur, serviceId: svc[si].id, taskId: '', description: descs[(si + oi + k) % descs.length], status, bossNote: status === 'ajustar' ? 'Informe o nome do cliente e o número do chamado.' : '', reviewedBy: status === 'enviado' ? '' : me.id, createdAt: Date.now() });
-        start = end + 15 + Math.floor(rnd() * 3) * 15;
-        if (start > 17 * 60) break;
+    if (parseISO(date).getDay() === 0) continue;
+    const base = parseISO(date).getTime();
+    ops.forEach((u) => {
+      const inMin = 9 * 60 + Math.floor(rnd() * 40);
+      const outMin = d === 0 ? null : 19 * 60 + Math.floor(rnd() * 180);
+      const limit = d === 0 ? Math.min(nowHM(), 23 * 60) : outMin;
+      if (d === 0 && nowHM() < inMin) return;
+      db.shifts.push({ id: uid(), userId: u.id, date, in: base + inMin * 60000, out: outMin ? base + outMin * 60000 : null, lastSeen: d === 0 ? Date.now() : base + outMin * 60000, closedBy: outMin ? 'operador' : '' });
+      let m = inMin + 10 + Math.floor(rnd() * 20);
+      while (m < limit - 20) {
+        const s = pick();
+        db.atend.push({ id: uid(), userId: u.id, serviceId: s.id, serviceName: s.name, price: s.price || 0, pay: pays[Math.floor(rnd() * pays.length)], date, time: `${z(Math.floor(m / 60))}:${z(m % 60)}`, at: base + m * 60000, by: u.id });
+        m += 30 + Math.floor(rnd() * 50);
       }
     });
   }
+  db.atend.sort((a, b) => a.at - b.at);
+  if (!db.tasks.length) {
+    db.tasks.push({ id: uid(), title: 'Repor pomadas e shampoo', desc: 'Conferir estoque do balcão.', assignedTo: ops[0].id, priority: 'media', due: addDays(t, 1), status: 'pendente', createdBy: me.id, createdAt: Date.now(), comments: [], seen: false });
+    db.tasks.push({ id: uid(), title: 'Limpar e afiar as navalhas', desc: '', assignedTo: ops[1].id, priority: 'alta', due: t, status: 'andamento', createdBy: me.id, createdAt: Date.now() - 86400000, comments: [], seen: true, startedAt: Date.now() });
+  }
+  notify('chefe', 'Dados de exemplo adicionados', '4 barbeiros com atendimentos e ponto da última semana', 'team', null, 'system');
   addAct('adicionou dados de exemplo');
   save(); render(); toast('Dados de exemplo adicionados');
 }
-
-
 /* ============================== BANCO ONLINE (Supabase) ==============================
    Cada item (pessoa, tarefa, registro…) vira uma linha no banco. Ao salvar, o app compara
    com a última versão conhecida e envia só o que mudou. A cada poucos segundos busca o que
    os outros celulares mudaram. Sem internet, guarda as mudanças e envia depois. */
 const CKEY = 'gestao.cloud', SHKEY = 'gestao.shadow', PKEY = 'gestao.pending';
-const COLL = { user: 'users', service: 'services', task: 'tasks', log: 'logs', act: 'activity' };
+const COLL = { user: 'users', service: 'services', task: 'tasks', atend: 'atend', shift: 'shifts', log: 'logs', act: 'activity', notif: 'notifs' };
 const SQL_URL = 'supabase.sql';
 const jget = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
 let cloud = jget(CKEY, null);            // { u: url, k: chave, w: código da equipe, since }
@@ -1458,7 +1650,6 @@ function toRecords(d) {
   const m = new Map();
   for (const [kind, coll] of Object.entries(COLL)) (d[coll] || []).forEach((x) => { if (x && x.id) m.set(kind + ':' + x.id, { kind, id: x.id, data: x }); });
   m.set('setting:main', { kind: 'setting', id: 'main', data: d.settings });
-  Object.entries(d.timers || {}).forEach(([id, t]) => m.set('timer:' + id, { kind: 'timer', id, data: t }));
   return m;
 }
 function cloudDiff() {
@@ -1521,12 +1712,11 @@ function applyRecord(row) {
     if (deleted) { if (i >= 0) arr.splice(i, 1); } else if (i >= 0) arr[i] = data; else arr.push(data);
   } else if (kind === 'setting') {
     if (!deleted && data) db.settings = Object.assign(emptyDb().settings, data);
-  } else if (kind === 'timer') {
-    if (deleted || !data) delete db.timers[id]; else db.timers[id] = data;
   }
 }
-function applyRows(rows) {
+function applyRows(rows, quiet) {
   let changed = false;
+  const fresh = [];
   for (const row of rows) {
     const k = row.kind + ':' + row.id;
     if (pending[k]) continue; // mudança local ainda não enviada vence
@@ -1534,13 +1724,16 @@ function applyRows(rows) {
       if (k in shadow) { applyRecord(row); delete shadow[k]; changed = true; }
     } else {
       const j = JSON.stringify(row.data);
-      if (shadow[k] !== j) { applyRecord(row); shadow[k] = j; changed = true; }
+      if (shadow[k] !== j) { if (row.kind === 'notif' && !(k in shadow) && !quiet) fresh.push(row.data); applyRecord(row); shadow[k] = j; changed = true; }
     }
   }
   if (changed) {
     db.tasks.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     db.activity.sort((a, b) => b.at - a.at);
+    db.atend.sort((a, b) => a.at - b.at);
+    db.notifs.sort((a, b) => b.at - a.at);
   }
+  if (fresh.length && typeof onRemoteNotif === 'function') setTimeout(() => fresh.slice(0, 3).forEach(onRemoteNotif), 50);
   return changed;
 }
 async function cloudPull() {
@@ -1551,10 +1744,11 @@ async function cloudPull() {
     // volta 60s para não perder gravações que terminaram fora de ordem
     const since = cloud.since ? new Date(new Date(cloud.since).getTime() - 60000).toISOString() : '1970-01-01T00:00:00Z';
     const rows = await rpc('gestao_pull', { p_ws: cloud.w, p_since: since }) || [];
+    const first = !cloud.since;
     let max = cloud.since;
     rows.forEach((r) => { if (!max || r.updated_at > max) max = r.updated_at; });
     cloud.since = max;
-    const changed = applyRows(rows);
+    const changed = applyRows(rows, first);
     if (changed) {
       try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* cheio */ }
       afterRemoteChange();
@@ -1614,11 +1808,11 @@ async function joinCloud(o) {
   db = emptyDb(); cloud = cfg; shadow = {}; pending = {};
   let max = null; rows.forEach((r) => { if (!max || r.updated_at > max) max = r.updated_at; });
   cloud.since = max;
-  applyRows(rows);
+  applyRows(rows, true);
   localStorage.setItem(KEY, JSON.stringify(db));
   persistCloud();
   me = null; localStorage.removeItem(SKEY);
-  S.login = { step: 'pick', userId: null, pin: '', msg: '' };
+  S.login = { step: 'home', role: '', pin: '', msg: '' };
   setCloud('ok');
   render();
 }
@@ -1726,12 +1920,13 @@ document.addEventListener('visibilitychange', () => { if (cloud && document.visi
 window.addEventListener('online', () => { if (cloud) { cloudPush(); cloudPull(); } });
 window.addEventListener('hashchange', handleJoinHash);
 
+
 /* ============================== EVENTOS ============================== */
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (S.menuOpen && !e.target.closest('.me')) { S.menuOpen = false; if (!el) { render(); return; } }
   if (S.sideOpen && !e.target.closest('.sidebar') && !e.target.closest('[data-act="toggleSide"]')) { S.sideOpen = false; if (!el) { render(); return; } }
-  if (!el) return;
+  if (!el || el.disabled) return;
   const fn = A[el.dataset.act];
   if (fn) { if (el.tagName === 'A') e.preventDefault(); fn(el, e); }
 });
@@ -1739,13 +1934,12 @@ document.addEventListener('change', (e) => { const el = e.target.closest('[data-
 document.addEventListener('input', (e) => { const el = e.target.closest('[data-in]'); if (el && I[el.dataset.in]) I[el.dataset.in](el); });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && $('#modalBg')) { closeModal(); return; }
-  if (!me && S.login.step === 'pin' && !$('#modalBg')) {
+  if (!me && S.login.step === 'code' && !$('#modalBg')) {
     if (/^\d$/.test(e.key)) pinInput(e.key);
     else if (e.key === 'Backspace') pinInput('del');
     else if (e.key === 'Enter') pinInput('ok');
     else if (e.key === 'Escape') A.loginBack();
   }
-  if (!me && S.login.step === 'setup' && e.key === 'Enter') A.setupCreate();
   if (e.key === 'Enter' && e.target.id === 'cText') { const b = $('[data-act="addComment"]'); if (b) A.addComment(b); }
 });
 ['mousemove', 'keydown', 'click', 'touchstart', 'scroll'].forEach((ev) => document.addEventListener(ev, () => {
@@ -1759,18 +1953,36 @@ function tick() {
     const s = Math.max(0, Math.floor((Date.now() - Number(el.dataset.since)) / 1000));
     el.textContent = `${z(Math.floor(s / 3600))}:${z(Math.floor((s % 3600) / 60))}:${z(s % 60)}`;
   });
+  $$('[data-dur]').forEach((el) => { el.textContent = fmtMin((Date.now() - Number(el.dataset.dur)) / 60000 + Number(el.dataset.base || 0)); });
 }
+let lastBeat = 0, lastShiftCheck = 0;
 setInterval(() => {
   tick();
+  const now = Date.now();
+  if (now - lastShiftCheck > 20000) {
+    lastShiftCheck = now;
+    if (closeStaleShifts()) { save(); if (me && !$('#modalBg')) render(); }
+  }
   if (me) {
-    const mins = db.settings.lockMinutes || 0;
-    if (mins && Date.now() - lastActivity > mins * 60000) { const id = me.id; logout(); S.login = { step: 'pin', userId: id, pin: '', msg: 'Tela bloqueada por inatividade' }; render(); }
-  } else if (S.login.step === 'pin') {
-    const lock = S.attempts[S.login.userId];
-    if (lock && lock.until) { const m = $('#pinMsg'); if (lock.until > Date.now()) { if (m) m.textContent = `Muitas tentativas. Aguarde ${Math.ceil((lock.until - Date.now()) / 1000)}s`; } else { lock.until = 0; if (m) m.textContent = ''; } }
+    if (me.role === 'operador') {
+      if (!withinHours()) {
+        const s = openShift(me.id); if (s) { endShift(s, 'auto'); save(); }
+        logout(); toast(`Sistema encerrado. Volta a abrir às ${db.settings.openTime}.`, '', '', 8000); return;
+      }
+      if (now - lastBeat > 60000 && document.visibilityState === 'visible') {
+        lastBeat = now;
+        const s = openShift(me.id);
+        if (s) { s.lastSeen = now; save(); } else { startShift(me); save(); render(); }
+      }
+    } else {
+      const mins = db.settings.lockMinutes || 0;
+      if (mins && now - lastActivity > mins * 60000) { logout(); S.login = { step: 'code', role: 'chefe', pin: '', msg: 'Tela bloqueada por inatividade' }; render(); }
+    }
+  } else if (S.login.step === 'code') {
+    const lock = S.attempts[S.login.role];
+    if (lock && lock.until) { const m = $('#pinMsg'); if (lock.until > now) { if (m) m.textContent = `Muitas tentativas. Aguarde ${Math.ceil((lock.until - now) / 1000)}s`; } else { lock.until = 0; if (m) m.textContent = ''; } }
   }
 }, 1000);
-// outra aba alterou os dados
 window.addEventListener('storage', (e) => {
   if (e.key !== KEY) return;
   db = load();
@@ -1778,7 +1990,15 @@ window.addEventListener('storage', (e) => {
   if (!$('#modalBg')) render();
 });
 
+if (closeStaleShifts()) save();
 restoreSession();
 render();
-if (cloud) cloudPull().then(() => { cloudDiff(); });
+if (cloud) cloudPull().then(() => {
+  if (closeStaleShifts()) save();
+  if (me && me.role === 'chefe' && !db.services.length && ensureDefaultServices()) { save(); render(); }
+  cloudDiff();
+});
 handleJoinHash();
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+let lastW = window.innerWidth;
+window.addEventListener('resize', () => { const m = isMobile(); if (m !== (lastW <= 900)) { lastW = window.innerWidth; if (!$('#modalBg')) render(); } else lastW = window.innerWidth; });
