@@ -548,7 +548,7 @@ function atendTable(list, { showUser = true, showDate = true } = {}) {
       <td data-label="Serviço" class="${showUser ? '' : 'full'}">${esc(s?.emoji || '')} ${esc(a.serviceName || s?.name || '—')}${a.by && a.by !== a.userId ? ' <small style="color:var(--muted)">(chefe)</small>' : ''}</td>
       <td data-label="Pagamento">${payChip(a.pay)}</td>
       <td data-label="Valor">${a.price ? fmtBRL(a.price) : '—'}</td>
-      <td class="act"><div class="row-actions">${canDelete(a) ? `<button data-act="delAtend" data-id="${a.id}" title="Apagar">${ic('trash')}</button>` : ''}</div></td>
+      <td class="act"><div class="row-actions">${me.role === 'chefe' ? `<button data-act="editAtend" data-id="${a.id}" title="Editar">${ic('edit')}</button>` : ''}${canDelete(a) ? `<button data-act="delAtend" data-id="${a.id}" title="Apagar">${ic('trash')}</button>` : ''}</div></td>
     </tr>`; }).join('')}</tbody></table></div>`;
 }
 function payBreakdown(list) {
@@ -679,7 +679,7 @@ function atendimentosHtml() {
     <select class="input" style="width:auto" data-ch="atPay"><option value="">Pagamentos</option>${Object.entries(PAY).map(([k, p]) => `<option value="${k}" ${f.pay === k ? 'selected' : ''}>${p.label}</option>`).join('')}</select>
   </div></div>
   <div class="summary-chips">
-    <div class="sum-chip main"><small>Total</small><b>${list.length}</b><small>${fmtBRL(sumPrice(list))}</small></div>
+    <div class="sum-chip total"><small>Total</small><b>${list.length}</b><small>${fmtBRL(sumPrice(list))}</small></div>
     ${Object.entries(PAY).map(([k, p]) => { const l = list.filter((a) => a.pay === k); return l.length ? `<div class="sum-chip" style="--c:${p.color}"><small>${p.label}</small><b>${l.length}</b><small>${fmtBRL(sumPrice(l))}</small></div>` : ''; }).join('')}
     ${bySvc.map((x) => `<div class="sum-chip" style="--c:${esc(x.s.color)}"><small>${esc(x.s.emoji || '')} ${esc(x.s.name)}</small><b>${x.n}</b></div>`).join('')}
   </div>
@@ -1123,6 +1123,23 @@ function manualAtendForm() {
     <div class="field"><label>Pagamento</label><div class="svc-pick">${Object.entries(PAY).map(([k, p], i) => `<label><input type="radio" name="maPay" value="${k}" ${i === 0 ? 'checked' : ''}><span>${p.label}</span></label>`).join('')}</div></div>
     <div class="modal-f"><button class="btn" data-act="closeModal">Cancelar</button><button class="btn primary" data-act="saveManual">${ic('check')} Lançar</button></div>`);
 }
+function editAtendForm(a) {
+  const svcs = db.services.slice().sort((x, y) => (x.order ?? 99) - (y.order ?? 99));
+  openModal(`${modalHead('Editar atendimento')}
+    <div class="field"><label>Barbeiro</label><select class="input" id="eaUser">${db.users.filter((u) => u.active || u.id === a.userId).map((u) => `<option value="${u.id}" ${u.id === a.userId ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>
+    <div class="grid2">
+      <div class="field"><label>Data</label><input class="input" type="date" id="eaDate" value="${a.date}" max="${today()}"></div>
+      <div class="field"><label>Hora</label><input class="input" type="time" id="eaTime" value="${esc(a.time)}"></div>
+    </div>
+    <div class="field"><label>Serviço</label><select class="input" id="eaSvc" data-ch="eaSvc">${svcById(a.serviceId) ? '' : `<option value="" selected>${esc(a.serviceName || '—')} (removido)</option>`}${svcs.map((x) => `<option value="${x.id}" data-price="${Number(x.price) || 0}" ${x.id === a.serviceId ? 'selected' : ''}>${esc(x.emoji || '')} ${esc(x.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>Pagamento</label><div class="svc-pick">${Object.entries(PAY).map(([k, p]) => `<label><input type="radio" name="eaPay" value="${k}" ${a.pay === k ? 'checked' : ''}><span>${p.label}</span></label>`).join('')}</div></div>
+    <div class="field"><label>Valor cobrado (R$)</label><input class="input" id="eaPrice" type="number" min="0" step="0.01" inputmode="decimal" value="${Number(a.price) || ''}" placeholder="Ex.: 30"></div>
+    <div class="modal-f">
+      <button class="btn danger" data-act="delAtend" data-id="${a.id}" style="margin-right:auto">${ic('trash')}</button>
+      <button class="btn" data-act="closeModal">Cancelar</button>
+      <button class="btn primary" data-act="saveAtend" data-id="${a.id}">${ic('check')} Salvar</button>
+    </div>`);
+}
 function editShiftsForm(uid) {
   const u = userById(uid); const d = S.pontoDate; const list = dayShifts(uid, d);
   openModal(`${modalHead('Corrigir ponto')}
@@ -1261,6 +1278,26 @@ const A = {
     db.atend = db.atend.filter((x) => x.id !== a.id);
     addAct(`apagou um atendimento (${String(a.serviceName || '').toLowerCase()})`);
     save(); render();
+  },
+  editAtend(el) { const a = db.atend.find((x) => x.id === el.dataset.id); if (a && me.role === 'chefe') editAtendForm(a); },
+  saveAtend(el) {
+    const a = db.atend.find((x) => x.id === el.dataset.id); if (!a || me.role !== 'chefe') return;
+    const u = userById(val('eaUser')); if (!u) return toast('Escolha o barbeiro', 'err');
+    const date = val('eaDate') || a.date, time = val('eaTime') || a.time;
+    if (date > today()) return toast('A data não pode ser no futuro', 'err');
+    const price = parseFloat(val('eaPrice').replace(',', '.'));
+    if (val('eaPrice') && !(price >= 0)) return toast('Valor inválido', 'err');
+    const s = svcById(val('eaSvc'));
+    const before = Number(a.price) || 0;
+    a.userId = u.id; a.date = date; a.time = time;
+    a.at = parseISO(date).getTime() + toMin(time) * 60000;
+    if (s) { a.serviceId = s.id; a.serviceName = s.name; }
+    a.pay = $('input[name=eaPay]:checked')?.value || a.pay || '';
+    a.price = price >= 0 ? price : 0;
+    a.editedBy = me.id; a.editedAt = Date.now();
+    db.atend.sort((x, y) => x.at - y.at);
+    addAct(`editou um atendimento de ${firstName(u)} (${String(a.serviceName || '').toLowerCase()}${before !== a.price ? `, valor ${fmtBRL(before)} → ${fmtBRL(a.price)}` : ''})`);
+    save(); closeModal(); render(); toast('Atendimento atualizado');
   },
   manualAtend() { if (!activeServices().length) return toast('Cadastre os serviços primeiro', 'err'); manualAtendForm(); },
   saveManual() {
@@ -1407,12 +1444,21 @@ const A = {
   /* serviços */
   newSvc() { svcForm(); },
   editSvc(el) { const s = svcById(el.dataset.id); if (s) svcForm(s); },
-  saveSvc(el) {
+  async saveSvc(el) {
     const name = val('sName'); if (!name) return toast('Digite o nome do serviço', 'err');
     const data = { name, emoji: val('sEmoji'), price: parseFloat(val('sPrice').replace(',', '.')) || 0, color: val('uColor') || COLORS[0], active: $('#sActive').checked };
     const s = svcById(el.dataset.id);
     if (s) Object.assign(s, data); else db.services.push(Object.assign({ id: uid(), order: db.services.length, desc: '' }, data));
     addAct(`${s ? 'editou' : 'criou'} o serviço “${name}”`); save(); closeModal(); render(); toast('Serviço salvo');
+    const semValor = s && data.price > 0 ? db.atend.filter((a) => a.serviceId === s.id && !(Number(a.price) > 0)) : [];
+    if (semValor.length) {
+      const ok = await ask(semValor.length === 1 ? `Existe <b>1 atendimento</b> de <b>${esc(name)}</b> sem valor. Colocar <b>${fmtBRL(data.price)}</b> nele?` : `Existem <b>${semValor.length} atendimentos</b> de <b>${esc(name)}</b> sem valor. Colocar <b>${fmtBRL(data.price)}</b> neles?`, 'Aplicar valor');
+      if (ok) {
+        semValor.forEach((a) => { a.price = data.price; a.editedBy = me.id; a.editedAt = Date.now(); });
+        addAct(`aplicou ${fmtBRL(data.price)} em ${plural(semValor.length, 'atendimento', 'atendimentos')} de ${name.toLowerCase()} sem valor`);
+        save(); render(); toast('Valores atualizados');
+      }
+    }
   },
   async delSvc(el) {
     const s = svcById(el.dataset.id); if (!s) return;
@@ -1466,6 +1512,7 @@ const A = {
 };
 
 const C = {
+  eaSvc(el) { const o = el.selectedOptions[0]; const p = Number(o?.dataset.price) || 0; const inp = $('#eaPrice'); if (inp && p) inp.value = p; },
   taskOp(el) { S.taskFilter.op = el.value; render(); },
   taskPrio(el) { S.taskFilter.prio = el.value; render(); },
   atOp(el) { S.atFilter.op = el.value; render(); },
