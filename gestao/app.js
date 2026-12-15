@@ -4,6 +4,7 @@
 
 /* ============================== ÍCONES ============================== */
 const ICONS = {
+  camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
   home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
   users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -545,10 +546,10 @@ function atendTable(list, { showUser = true, showDate = true } = {}) {
     <tbody>${list.map((a) => { const u = userById(a.userId); const s = svcById(a.serviceId); return `<tr>
       ${showDate ? `<td data-label="Data">${fmtDate(a.date)}</td>` : ''}<td data-label="Hora"><b style="font-weight:600">${esc(a.time)}</b></td>
       ${showUser ? `<td data-label="Barbeiro"><div class="person">${avatar(u, 'sm')}${esc(u?.name || 'Removido')}</div></td>` : ''}
-      <td data-label="Serviço" class="${showUser ? '' : 'full'}">${esc(s?.emoji || '')} ${esc(a.serviceName || s?.name || '—')}${a.by && a.by !== a.userId ? ' <small style="color:var(--muted)">(chefe)</small>' : ''}</td>
+      <td data-label="Serviço" class="${showUser ? '' : 'full'}">${esc(s?.emoji || '')} ${esc(a.serviceName || s?.name || '—')}${a.by && a.by !== a.userId ? ' <small style="color:var(--muted)">(chefe)</small>' : ''}${hasPhoto(a) ? ` <button class="ph-thumb" data-act="viewPhoto" data-id="${a.id}" title="Ver foto"><img src="${esc(photoUrl(a))}" alt="" loading="lazy"></button>` : canPhoto(a) && !a.photoExpired && db.settings.fotoCorte !== false ? ` <button class="ph-add" data-act="addPhoto" data-id="${a.id}" title="Adicionar foto">${ic('camera')}</button>` : ''}${me.role === 'chefe' && prevSame(a) ? ' <span class="chip ajustar plain" title="Mesmo barbeiro e serviço com menos de 2 minutos de diferença">repetido?</span>' : ''}</td>
       <td data-label="Pagamento">${payChip(a.pay)}</td>
       <td data-label="Valor">${a.price ? fmtBRL(a.price) : '—'}</td>
-      <td class="act"><div class="row-actions">${canDelete(a) ? `<button data-act="delAtend" data-id="${a.id}" title="Apagar">${ic('trash')}</button>` : ''}</div></td>
+      <td class="act"><div class="row-actions">${me.role === 'chefe' ? `<button data-act="editAtend" data-id="${a.id}" title="Editar">${ic('edit')}</button>` : ''}${canDelete(a) ? `<button data-act="delAtend" data-id="${a.id}" title="Apagar">${ic('trash')}</button>` : ''}</div></td>
     </tr>`; }).join('')}</tbody></table></div>`;
 }
 function payBreakdown(list) {
@@ -679,7 +680,7 @@ function atendimentosHtml() {
     <select class="input" style="width:auto" data-ch="atPay"><option value="">Pagamentos</option>${Object.entries(PAY).map(([k, p]) => `<option value="${k}" ${f.pay === k ? 'selected' : ''}>${p.label}</option>`).join('')}</select>
   </div></div>
   <div class="summary-chips">
-    <div class="sum-chip main"><small>Total</small><b>${list.length}</b><small>${fmtBRL(sumPrice(list))}</small></div>
+    <div class="sum-chip total"><small>Total</small><b>${list.length}</b><small>${fmtBRL(sumPrice(list))}</small></div>
     ${Object.entries(PAY).map(([k, p]) => { const l = list.filter((a) => a.pay === k); return l.length ? `<div class="sum-chip" style="--c:${p.color}"><small>${p.label}</small><b>${l.length}</b><small>${fmtBRL(sumPrice(l))}</small></div>` : ''; }).join('')}
     ${bySvc.map((x) => `<div class="sum-chip" style="--c:${esc(x.s.color)}"><small>${esc(x.s.emoji || '')} ${esc(x.s.name)}</small><b>${x.n}</b></div>`).join('')}
   </div>
@@ -960,6 +961,7 @@ function ajustesHtml() {
         <div class="field"><label>Fecha</label><input class="input" id="stClose" type="time" value="${st.closeTime}"></div>
         <div class="field"><label>Bloquear chefe (min)</label><input class="input" id="stLock" type="number" min="0" inputmode="numeric" value="${st.lockMinutes}"></div>
       </div>
+      <label class="check" style="margin-bottom:14px"><input type="checkbox" id="stFoto" ${st.fotoCorte !== false ? 'checked' : ''}> Pedir foto do corte pronto ao finalizar o serviço (as fotos são apagadas depois de 24 horas)</label>
       <button class="btn primary" data-act="saveSettings">${ic('check')} Salvar</button>
     </div>
     <div class="card">
@@ -1020,9 +1022,82 @@ function toast(msg, type = '', action = '', ms = 3200) {
 const val = (id) => ($('#' + id)?.value ?? '').trim();
 const colorPicker = (cur) => `<div class="colors" id="uColors">${COLORS.map((c) => `<button type="button" style="background:${c}" class="${cur === c ? 'on' : ''}" data-act="pickColor" data-c="${c}"></button>`).join('')}</div><input type="hidden" id="uColor" value="${esc(cur)}">`;
 
+/* ---------- Foto do corte ---------- */
+const PHOTO_TTL = 24 * 60 * 60 * 1000; // as fotos somem depois de 24 horas
+const photoExpires = (a) => (a.photoAt || a.at) + PHOTO_TTL;
+const hasPhoto = (a) => !!(a.photo || a.photoData) && photoExpires(a) > Date.now();
+const photoLeft = (a) => { const m = Math.max(0, Math.round((photoExpires(a) - Date.now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? z(m % 60) : ''}` : `${m} min`; };
+// tira dos registros as fotos vencidas (os arquivos são apagados pela limpeza automática do Supabase)
+function expirePhotos() {
+  let changed = false;
+  db.atend.forEach((a) => { if ((a.photo || a.photoData) && photoExpires(a) <= Date.now()) { delete a.photo; delete a.photoData; a.photoExpired = true; changed = true; } });
+  return changed;
+}
+const photoUrl = (a) => (a.photo && cloud ? `${cloud.u}/storage/v1/object/public/gestao-fotos/${a.photo.split('/').map(encodeURIComponent).join('/')}` : a.photoData || '');
+const canPhoto = (a) => me && (me.role === 'chefe' || (a.userId === me.id && a.date === today()));
+function compressImage(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(); const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const draw = (max) => { const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)); const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c; };
+      const big = draw(1280); const thumb = draw(420).toDataURL('image/jpeg', 0.6);
+      URL.revokeObjectURL(url);
+      big.toBlob((b) => (b ? res({ blob: b, thumb }) : rej(new Error('falha'))), 'image/jpeg', 0.78);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('imagem inválida')); };
+    img.src = url;
+  });
+}
+async function uploadPhoto(blob, path) {
+  const headers = { apikey: cloud.k, 'Content-Type': 'image/jpeg', 'cache-control': 'max-age=31536000' };
+  if (!cloud.k.startsWith('sb_')) headers.Authorization = 'Bearer ' + cloud.k;
+  const url = `${cloud.u}/storage/v1/object/gestao-fotos/${path}`;
+  let r = await fetch(url, { method: 'POST', headers, body: blob });
+  if (!r.ok && (r.status === 401 || r.status === 403) && !headers.Authorization) {
+    r = await fetch(url, { method: 'POST', headers: Object.assign({ Authorization: 'Bearer ' + cloud.k }, headers), body: blob });
+  }
+  if (!r.ok) throw new Error((await r.text().catch(() => '')) || 'erro ' + r.status);
+}
+function photoStep(a, after) {
+  S.photo = null;
+  const n = atendOf(a.userId, a.date, a.date).length;
+  const html = `<div class="photo-step">
+    ${after ? `<div class="ok-line">${ic('check')} Serviço registrado · ${n} de ${metaDia(userById(a.userId))} hoje</div>` : ''}
+    <h3>Foto do corte pronto</h3>
+    <p>Tire uma foto do cliente com o corte finalizado. A foto fica disponível por <b>24 horas</b> e depois é apagada.</p>
+    <label class="photo-drop" for="photoInp" id="photoBox"><span class="cam">${ic('camera')}</span><b>Tirar foto</b><small>${esc(a.serviceName || '')} · ${esc(a.time)}</small></label>
+    <input type="file" id="photoInp" accept="image/*" capture="environment" class="hidden" data-ch="photo" data-id="${a.id}">
+    <div class="modal-f">
+      <button class="btn" data-act="photoSkip" data-id="${a.id}" ${after ? 'data-after="1"' : ''}>Pular</button>
+      <button class="btn primary" id="photoSave" data-act="photoSave" data-id="${a.id}" ${after ? 'data-after="1"' : ''} disabled>${ic('check')} Salvar foto</button>
+    </div></div>`;
+  const m = $('#modalBg .modal');
+  if (after && m) m.innerHTML = html; else openModal(html);
+}
+function finishDone(a, extra = '') {
+  closeModal(true); renderLater = false; render();
+  const b = document.getElementById('q_' + a.serviceId); if (b) { b.classList.add('done'); setTimeout(() => b.classList.remove('done'), 900); }
+  const u = userById(a.userId); const n = atendOf(a.userId, a.date, a.date).length;
+  toast(`${a.serviceName} · ${PAY[a.pay]?.label || ''} · ${n}/${metaDia(u)} hoje${n === metaDia(u) ? ' 🎉 Meta batida!' : ''}${extra}`, '', `<button class="toast-btn" data-act="undoAtend" data-id="${a.id}">Desfazer</button>`, 8000);
+}
+function photoView(a) {
+  const u = userById(a.userId);
+  openModal(`${modalHead('Foto do corte')}
+    <div class="photo-view"><img src="${esc(photoUrl(a))}" alt="Foto do corte"></div>
+    <div class="detail-row"><span>Barbeiro</span><span>${esc(u?.name || 'Removido')}</span></div>
+    <div class="detail-row"><span>Serviço</span><span>${esc(a.serviceName || '—')}</span></div>
+    <div class="detail-row"><span>Quando</span><span>${fmtDate(a.date)} às ${esc(a.time)}</span></div>
+    <div class="detail-row"><span>Apagada em</span><span>${photoLeft(a)}</span></div>
+    ${canPhoto(a) ? `<div class="modal-f"><button class="btn" data-act="addPhoto" data-id="${a.id}">${ic('camera')} Trocar foto</button></div>` : ''}`);
+}
+const DUP_MS = 2 * 60000;
+// atendimento anterior do mesmo barbeiro e serviço feito pouco antes (provável toque repetido)
+const prevSame = (a) => db.atend.find((x) => x.id !== a.id && x.userId === a.userId && x.serviceId === a.serviceId && x.at <= a.at && a.at - x.at < DUP_MS && (x.at < a.at || x.id < a.id));
 function paySheet(s) {
   S.pay = '';
+  const last = db.atend.filter((x) => x.userId === me.id && x.serviceId === s.id && Date.now() - x.at < DUP_MS).sort((x, y) => y.at - x.at)[0];
   openModal(`<div class="pay-head"><span class="em">${esc(s.emoji || '✂️')}</span><div><small>Finalizar atendimento</small><h3>${esc(s.name)}</h3>${s.price ? `<span class="price">${fmtBRL(s.price)}</span>` : ''}</div><button class="more" data-act="closeModal">${ic('x')}</button></div>
+    ${last ? `<div class="closed-note">${ic('alert')}<span>Você já registrou <b>${esc(s.name)}</b> às ${esc(last.time)} (${ago(last.at)}). Só continue se for <b>outro cliente</b>.</span></div>` : ''}
     <div class="pay-q">Como o cliente pagou?</div>
     <div class="pay-grid">${Object.entries(PAY).map(([k, p]) => `<button class="pay-opt" data-act="pickPay" data-k="${k}" style="--c:${p.color}"><span class="tick">${ic('check')}</span><span class="pic">${ic(p.icon)}</span><b>${p.label}</b><small>${p.sub}</small></button>`).join('')}</div>
     <button class="btn primary block lg" id="payGo" data-act="finishAtend" data-id="${s.id}" disabled>${ic('check')} Finalizar serviço</button>`);
@@ -1123,6 +1198,23 @@ function manualAtendForm() {
     <div class="field"><label>Pagamento</label><div class="svc-pick">${Object.entries(PAY).map(([k, p], i) => `<label><input type="radio" name="maPay" value="${k}" ${i === 0 ? 'checked' : ''}><span>${p.label}</span></label>`).join('')}</div></div>
     <div class="modal-f"><button class="btn" data-act="closeModal">Cancelar</button><button class="btn primary" data-act="saveManual">${ic('check')} Lançar</button></div>`);
 }
+function editAtendForm(a) {
+  const svcs = db.services.slice().sort((x, y) => (x.order ?? 99) - (y.order ?? 99));
+  openModal(`${modalHead('Editar atendimento')}
+    <div class="field"><label>Barbeiro</label><select class="input" id="eaUser">${db.users.filter((u) => u.active || u.id === a.userId).map((u) => `<option value="${u.id}" ${u.id === a.userId ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>
+    <div class="grid2">
+      <div class="field"><label>Data</label><input class="input" type="date" id="eaDate" value="${a.date}" max="${today()}"></div>
+      <div class="field"><label>Hora</label><input class="input" type="time" id="eaTime" value="${esc(a.time)}"></div>
+    </div>
+    <div class="field"><label>Serviço</label><select class="input" id="eaSvc" data-ch="eaSvc">${svcById(a.serviceId) ? '' : `<option value="" selected>${esc(a.serviceName || '—')} (removido)</option>`}${svcs.map((x) => `<option value="${x.id}" data-price="${Number(x.price) || 0}" ${x.id === a.serviceId ? 'selected' : ''}>${esc(x.emoji || '')} ${esc(x.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>Pagamento</label><div class="svc-pick">${Object.entries(PAY).map(([k, p]) => `<label><input type="radio" name="eaPay" value="${k}" ${a.pay === k ? 'checked' : ''}><span>${p.label}</span></label>`).join('')}</div></div>
+    <div class="field"><label>Valor cobrado (R$)</label><input class="input" id="eaPrice" type="number" min="0" step="0.01" inputmode="decimal" value="${Number(a.price) || ''}" placeholder="Ex.: 30"></div>
+    <div class="modal-f">
+      <button class="btn danger" data-act="delAtend" data-id="${a.id}" style="margin-right:auto">${ic('trash')}</button>
+      <button class="btn" data-act="closeModal">Cancelar</button>
+      <button class="btn primary" data-act="saveAtend" data-id="${a.id}">${ic('check')} Salvar</button>
+    </div>`);
+}
 function editShiftsForm(uid) {
   const u = userById(uid); const d = S.pontoDate; const list = dayShifts(uid, d);
   openModal(`${modalHead('Corrigir ponto')}
@@ -1146,6 +1238,7 @@ const TUTORIAL = {
     ['scissors', '#F2522E', 'Bem-vindo!', 'Aqui você registra cada atendimento em segundos. Ao entrar, a sua <b>entrada no ponto</b> já é registrada.'],
     ['scissors', '#7C5CFC', '1. Terminou? Toque no serviço', 'Na tela <b>Atender</b>, toque no que você fez: Apenas corte, Corte + barba, Apenas barba, Sobrancelha…'],
     ['dollar', '#16A5D8', '2. Pergunte o pagamento', 'Pergunte ao cliente: <b>PIX, débito, crédito ou espécie?</b> Toque na opção e depois em <b>Finalizar serviço</b>. Pronto, conta +1.'],
+    ['camera', '#22B455', '3. Foto do corte', 'Depois de finalizar, toque em <b>Tirar foto</b> e fotografe o cliente com o corte pronto. Se não der, toque em <b>Pular</b>: dá para adicionar a foto depois pela lista de hoje (ícone da câmera). As fotos são apagadas depois de 24 horas.'],
     ['undo', '#E3A008', 'Errou? Desfaça', 'Logo depois aparece <b>Desfazer</b>. Você também pode apagar no histórico em até 10 minutos.'],
     ['target', '#22B455', 'Acompanhe a sua meta', 'Na tela inicial você vê quantos atendimentos fez hoje e no mês, e quanto falta para a meta.'],
     ['power', '#E84393', 'Fim do dia', `Toque em <b>Encerrar expediente</b> ao ir embora. Se esquecer, o sistema encerra sozinho às ${esc(db.settings.closeTime)}. Ele funciona ${hoursText()}.`],
@@ -1242,11 +1335,33 @@ const A = {
     if (modal) modal.innerHTML = `<div class="success"><div class="circle"><svg viewBox="0 0 52 52"><path d="M14 27l8 8 16-17"/></svg></div><h3>Serviço finalizado!</h3><p>${esc(s.name)} · ${PAY[a.pay].label} · ${a.time}</p><b class="cnt">${n} de ${metaDia(me)} hoje</b></div>`;
     setTimeout(() => {
       finishing = false;
-      closeModal(true); renderLater = false; render();
-      const b = document.getElementById('q_' + s.id); if (b) { b.classList.add('done'); setTimeout(() => b.classList.remove('done'), 900); }
-      toast(`${s.name} · ${PAY[a.pay].label} · ${n}/${metaDia(me)} hoje${n === metaDia(me) ? ' 🎉 Meta batida!' : ''}`, '', `<button class="toast-btn" data-act="undoAtend" data-id="${a.id}">Desfazer</button>`, 8000);
+      if (db.settings.fotoCorte !== false && $('#modalBg')) { photoStep(a, true); return; }
+      finishDone(a);
     }, 1100);
   },
+  photoSkip(el) { const a = db.atend.find((x) => x.id === el.dataset.id); S.photo = null; if (el.dataset.after && a) finishDone(a); else closeModal(); },
+  addPhoto(el) { const a = db.atend.find((x) => x.id === el.dataset.id); if (a && canPhoto(a)) photoStep(a, false); },
+  async photoSave(el) {
+    const a = db.atend.find((x) => x.id === el.dataset.id); const P = S.photo;
+    if (!a || !P || P.id !== a.id) return;
+    el.disabled = true; el.innerHTML = `${ic('refresh')} Enviando…`;
+    let where = 'nuvem';
+    try {
+      if (!cloud) throw new Error('sem banco online');
+      const path = `${cloud.w}/${a.date}/${a.id}_${Date.now().toString(36)}.jpg`;
+      await uploadPhoto(P.blob, path);
+      a.photo = path; delete a.photoData;
+    } catch (e) {
+      a.photoData = P.thumb; where = 'aparelho';
+    }
+    a.photoBy = me.id; a.photoAt = Date.now();
+    S.photo = null;
+    addAct(`tirou a foto do corte (${String(a.serviceName || '').toLowerCase()})`);
+    save();
+    if (el.dataset.after) finishDone(a, where === 'aparelho' ? ' · foto salva em tamanho menor (sem internet)' : ' · foto salva 📸');
+    else { closeModal(); render(); toast(where === 'aparelho' ? 'Foto salva em tamanho menor (sem internet)' : 'Foto salva 📸'); }
+  },
+  viewPhoto(el) { const a = db.atend.find((x) => x.id === el.dataset.id); if (a) photoView(a); },
   undoAtend(el) {
     const a = db.atend.find((x) => x.id === el.dataset.id);
     el.closest('.toast')?.remove();
@@ -1261,6 +1376,26 @@ const A = {
     db.atend = db.atend.filter((x) => x.id !== a.id);
     addAct(`apagou um atendimento (${String(a.serviceName || '').toLowerCase()})`);
     save(); render();
+  },
+  editAtend(el) { const a = db.atend.find((x) => x.id === el.dataset.id); if (a && me.role === 'chefe') editAtendForm(a); },
+  saveAtend(el) {
+    const a = db.atend.find((x) => x.id === el.dataset.id); if (!a || me.role !== 'chefe') return;
+    const u = userById(val('eaUser')); if (!u) return toast('Escolha o barbeiro', 'err');
+    const date = val('eaDate') || a.date, time = val('eaTime') || a.time;
+    if (date > today()) return toast('A data não pode ser no futuro', 'err');
+    const price = parseFloat(val('eaPrice').replace(',', '.'));
+    if (val('eaPrice') && !(price >= 0)) return toast('Valor inválido', 'err');
+    const s = svcById(val('eaSvc'));
+    const before = Number(a.price) || 0;
+    a.userId = u.id; a.date = date; a.time = time;
+    a.at = parseISO(date).getTime() + toMin(time) * 60000;
+    if (s) { a.serviceId = s.id; a.serviceName = s.name; }
+    a.pay = $('input[name=eaPay]:checked')?.value || a.pay || '';
+    a.price = price >= 0 ? price : 0;
+    a.editedBy = me.id; a.editedAt = Date.now();
+    db.atend.sort((x, y) => x.at - y.at);
+    addAct(`editou um atendimento de ${firstName(u)} (${String(a.serviceName || '').toLowerCase()}${before !== a.price ? `, valor ${fmtBRL(before)} → ${fmtBRL(a.price)}` : ''})`);
+    save(); closeModal(); render(); toast('Atendimento atualizado');
   },
   manualAtend() { if (!activeServices().length) return toast('Cadastre os serviços primeiro', 'err'); manualAtendForm(); },
   saveManual() {
@@ -1407,12 +1542,21 @@ const A = {
   /* serviços */
   newSvc() { svcForm(); },
   editSvc(el) { const s = svcById(el.dataset.id); if (s) svcForm(s); },
-  saveSvc(el) {
+  async saveSvc(el) {
     const name = val('sName'); if (!name) return toast('Digite o nome do serviço', 'err');
     const data = { name, emoji: val('sEmoji'), price: parseFloat(val('sPrice').replace(',', '.')) || 0, color: val('uColor') || COLORS[0], active: $('#sActive').checked };
     const s = svcById(el.dataset.id);
     if (s) Object.assign(s, data); else db.services.push(Object.assign({ id: uid(), order: db.services.length, desc: '' }, data));
     addAct(`${s ? 'editou' : 'criou'} o serviço “${name}”`); save(); closeModal(); render(); toast('Serviço salvo');
+    const semValor = s && data.price > 0 ? db.atend.filter((a) => a.serviceId === s.id && !(Number(a.price) > 0)) : [];
+    if (semValor.length) {
+      const ok = await ask(semValor.length === 1 ? `Existe <b>1 atendimento</b> de <b>${esc(name)}</b> sem valor. Colocar <b>${fmtBRL(data.price)}</b> nele?` : `Existem <b>${semValor.length} atendimentos</b> de <b>${esc(name)}</b> sem valor. Colocar <b>${fmtBRL(data.price)}</b> neles?`, 'Aplicar valor');
+      if (ok) {
+        semValor.forEach((a) => { a.price = data.price; a.editedBy = me.id; a.editedAt = Date.now(); });
+        addAct(`aplicou ${fmtBRL(data.price)} em ${plural(semValor.length, 'atendimento', 'atendimentos')} de ${name.toLowerCase()} sem valor`);
+        save(); render(); toast('Valores atualizados');
+      }
+    }
   },
   async delSvc(el) {
     const s = svcById(el.dataset.id); if (!s) return;
@@ -1443,6 +1587,7 @@ const A = {
     st.metaMes = Math.max(1, parseInt(val('stMetaMes'), 10) || 250);
     st.openTime = open; st.closeTime = close;
     st.lockMinutes = Math.min(240, Math.max(0, parseInt(val('stLock'), 10) || 0));
+    st.fotoCorte = !!$('#stFoto')?.checked;
     const nm = val('stMyName'); if (nm) me.name = nm;
     save(); render(); toast('Ajustes salvos');
   },
@@ -1466,6 +1611,18 @@ const A = {
 };
 
 const C = {
+  async photo(el) {
+    const f = el.files && el.files[0]; if (!f) return;
+    const box = $('#photoBox'); if (box) box.classList.add('busy');
+    try {
+      const r = await compressImage(f);
+      S.photo = { id: el.dataset.id, blob: r.blob, thumb: r.thumb };
+      if (box) { box.classList.remove('busy'); box.classList.add('has'); box.innerHTML = `<img src="${r.thumb}" alt="Foto do corte"><span class="again">${ic('camera')} Tirar outra</span>`; }
+      const b = $('#photoSave'); if (b) b.disabled = false;
+    } catch (e) { if (box) box.classList.remove('busy'); toast('Não foi possível abrir a foto', 'err'); }
+    el.value = '';
+  },
+  eaSvc(el) { const o = el.selectedOptions[0]; const p = Number(o?.dataset.price) || 0; const inp = $('#eaPrice'); if (inp && p) inp.value = p; },
   taskOp(el) { S.taskFilter.op = el.value; render(); },
   taskPrio(el) { S.taskFilter.prio = el.value; render(); },
   atOp(el) { S.atFilter.op = el.value; render(); },
@@ -1961,7 +2118,8 @@ setInterval(() => {
   const now = Date.now();
   if (now - lastShiftCheck > 20000) {
     lastShiftCheck = now;
-    if (closeStaleShifts()) { save(); if (me && !$('#modalBg')) render(); }
+    const ph = expirePhotos();
+    if (closeStaleShifts() || ph) { save(); if (me && !$('#modalBg')) render(); }
   }
   if (me) {
     if (me.role === 'operador') {
@@ -1990,7 +2148,7 @@ window.addEventListener('storage', (e) => {
   if (!$('#modalBg')) render();
 });
 
-if (closeStaleShifts()) save();
+if (closeStaleShifts() | expirePhotos()) save();
 restoreSession();
 render();
 if (cloud) cloudPull().then(() => {

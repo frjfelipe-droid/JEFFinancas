@@ -367,9 +367,9 @@ textarea.input { resize: vertical; min-height: 84px; }
 .sum-chip::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c, var(--accent)); }
 .sum-chip small { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .sum-chip b { font-size: 22px; font-weight: 600; }
-.sum-chip.main { background: var(--accent); color: #fff; border-color: var(--accent); }
-.sum-chip.main::before { display: none; }
-.sum-chip.main small { color: rgba(255,255,255,.85); }
+.sum-chip.total { background: var(--accent); color: #fff; border-color: var(--accent); }
+.sum-chip.total::before { display: none; }
+.sum-chip.total small { color: rgba(255,255,255,.85); }
 
 /* ---------- Atender: serviços e pagamento ---------- */
 .svc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
@@ -538,3 +538,27 @@ textarea.input { resize: vertical; min-height: 84px; }
   body { background: #fff; }
   .card { box-shadow: none; border: 1px solid #ddd; }
 }
+
+/* Foto do corte */
+.photo-step { animation: pop .3s var(--ease); }
+.photo-step .ok-line { display: inline-flex; align-items: center; gap: 6px; background: var(--green-soft, rgba(34,180,85,.12)); color: var(--green); font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 99px; margin-bottom: 14px; }
+.photo-step .ok-line svg { width: 14px; height: 14px; }
+.photo-step h3 { font-size: 18px; font-weight: 600; }
+.photo-step p { color: var(--muted); font-size: 13px; margin: 4px 0 14px; }
+.photo-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 210px; border: 2px dashed var(--line); border-radius: 20px; background: var(--soft); cursor: pointer; position: relative; overflow: hidden; transition: all .25s var(--ease); }
+.photo-drop:active { transform: scale(.98); }
+.photo-drop .cam { width: 64px; height: 64px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; box-shadow: 0 10px 24px rgba(242,82,46,.35); animation: float 3s ease-in-out infinite; }
+.photo-drop .cam svg { width: 28px; height: 28px; }
+.photo-drop b { font-size: 15px; font-weight: 600; margin-top: 6px; }
+.photo-drop small { color: var(--muted); font-size: 12px; }
+.photo-drop.busy { opacity: .6; pointer-events: none; }
+.photo-drop.has { border-style: solid; border-color: var(--accent); min-height: 0; background: #000; }
+.photo-drop.has img { width: 100%; max-height: 52vh; object-fit: contain; display: block; animation: fadeIn .3s; }
+.photo-drop .again { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.65); color: #fff; font-size: 12px; font-weight: 500; padding: 7px 14px; border-radius: 99px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.photo-drop .again svg { width: 14px; height: 14px; }
+.ph-thumb { width: 34px; height: 34px; border-radius: 10px; overflow: hidden; vertical-align: middle; margin-left: 6px; border: 2px solid var(--card); box-shadow: 0 2px 8px rgba(0,0,0,.15); padding: 0; background: var(--soft); }
+.ph-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ph-add { width: 30px; height: 30px; border-radius: 9px; vertical-align: middle; margin-left: 6px; background: var(--soft); color: var(--muted); display: inline-grid; place-items: center; }
+.ph-add svg { width: 15px; height: 15px; }
+.photo-view { border-radius: 16px; overflow: hidden; background: #000; margin-bottom: 14px; }
+.photo-view img { width: 100%; max-height: 60vh; object-fit: contain; display: block; }

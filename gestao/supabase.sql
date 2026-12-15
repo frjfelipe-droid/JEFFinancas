@@ -52,3 +52,23 @@ revoke all on function public.gestao_pull(text, timestamptz) from public;
 revoke all on function public.gestao_push(text, jsonb) from public;
 grant execute on function public.gestao_pull(text, timestamptz) to anon, authenticated;
 grant execute on function public.gestao_push(text, jsonb) to anon, authenticated;
+
+-- Fotos dos cortes (Supabase Storage). Pode rodar de novo sem problema.
+-- A pasta de cada foto começa com o código secreto da equipe, então só quem tem o link acha as fotos.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('gestao-fotos', 'gestao-fotos', true, 3145728, array['image/jpeg'])
+on conflict (id) do update set public = true, file_size_limit = 3145728, allowed_mime_types = array['image/jpeg'];
+
+drop policy if exists "gestao fotos enviar" on storage.objects;
+create policy "gestao fotos enviar" on storage.objects for insert to anon, authenticated
+  with check (bucket_id = 'gestao-fotos' and length((storage.foldername(name))[1]) >= 32);
+
+
+-- Limpeza automática: as fotos são apagadas depois de 24 horas.
+-- O Supabase não deixa apagar arquivos direto pelo banco, então uma Edge Function
+-- (gestao-limpar-fotos, verify_jwt desligado) apaga pelo Storage, chamada de hora em hora:
+-- create extension if not exists pg_cron;
+-- create extension if not exists pg_net;
+-- select cron.schedule('gestao-limpar-fotos', '17 * * * *', $$ select net.http_post(
+--   url := 'https://SEU-PROJETO.supabase.co/functions/v1/gestao-limpar-fotos',
+--   headers := '{"Content-Type": "application/json"}'::jsonb, body := '{}'::jsonb); $$);
