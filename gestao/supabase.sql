@@ -63,3 +63,12 @@ drop policy if exists "gestao fotos enviar" on storage.objects;
 create policy "gestao fotos enviar" on storage.objects for insert to anon, authenticated
   with check (bucket_id = 'gestao-fotos' and length((storage.foldername(name))[1]) >= 32);
 
+
+-- Limpeza automática: as fotos são apagadas depois de 24 horas.
+-- O Supabase não deixa apagar arquivos direto pelo banco, então uma Edge Function
+-- (gestao-limpar-fotos, verify_jwt desligado) apaga pelo Storage, chamada de hora em hora:
+-- create extension if not exists pg_cron;
+-- create extension if not exists pg_net;
+-- select cron.schedule('gestao-limpar-fotos', '17 * * * *', $$ select net.http_post(
+--   url := 'https://SEU-PROJETO.supabase.co/functions/v1/gestao-limpar-fotos',
+--   headers := '{"Content-Type": "application/json"}'::jsonb, body := '{}'::jsonb); $$);

@@ -546,7 +546,7 @@ function atendTable(list, { showUser = true, showDate = true } = {}) {
     <tbody>${list.map((a) => { const u = userById(a.userId); const s = svcById(a.serviceId); return `<tr>
       ${showDate ? `<td data-label="Data">${fmtDate(a.date)}</td>` : ''}<td data-label="Hora"><b style="font-weight:600">${esc(a.time)}</b></td>
       ${showUser ? `<td data-label="Barbeiro"><div class="person">${avatar(u, 'sm')}${esc(u?.name || 'Removido')}</div></td>` : ''}
-      <td data-label="Serviço" class="${showUser ? '' : 'full'}">${esc(s?.emoji || '')} ${esc(a.serviceName || s?.name || '—')}${a.by && a.by !== a.userId ? ' <small style="color:var(--muted)">(chefe)</small>' : ''}${hasPhoto(a) ? ` <button class="ph-thumb" data-act="viewPhoto" data-id="${a.id}" title="Ver foto"><img src="${esc(photoUrl(a))}" alt="" loading="lazy"></button>` : canPhoto(a) && db.settings.fotoCorte !== false ? ` <button class="ph-add" data-act="addPhoto" data-id="${a.id}" title="Adicionar foto">${ic('camera')}</button>` : ''}${me.role === 'chefe' && prevSame(a) ? ' <span class="chip ajustar plain" title="Mesmo barbeiro e serviço com menos de 2 minutos de diferença">repetido?</span>' : ''}</td>
+      <td data-label="Serviço" class="${showUser ? '' : 'full'}">${esc(s?.emoji || '')} ${esc(a.serviceName || s?.name || '—')}${a.by && a.by !== a.userId ? ' <small style="color:var(--muted)">(chefe)</small>' : ''}${hasPhoto(a) ? ` <button class="ph-thumb" data-act="viewPhoto" data-id="${a.id}" title="Ver foto"><img src="${esc(photoUrl(a))}" alt="" loading="lazy"></button>` : canPhoto(a) && !a.photoExpired && db.settings.fotoCorte !== false ? ` <button class="ph-add" data-act="addPhoto" data-id="${a.id}" title="Adicionar foto">${ic('camera')}</button>` : ''}${me.role === 'chefe' && prevSame(a) ? ' <span class="chip ajustar plain" title="Mesmo barbeiro e serviço com menos de 2 minutos de diferença">repetido?</span>' : ''}</td>
       <td data-label="Pagamento">${payChip(a.pay)}</td>
       <td data-label="Valor">${a.price ? fmtBRL(a.price) : '—'}</td>
       <td class="act"><div class="row-actions">${me.role === 'chefe' ? `<button data-act="editAtend" data-id="${a.id}" title="Editar">${ic('edit')}</button>` : ''}${canDelete(a) ? `<button data-act="delAtend" data-id="${a.id}" title="Apagar">${ic('trash')}</button>` : ''}</div></td>
@@ -961,7 +961,7 @@ function ajustesHtml() {
         <div class="field"><label>Fecha</label><input class="input" id="stClose" type="time" value="${st.closeTime}"></div>
         <div class="field"><label>Bloquear chefe (min)</label><input class="input" id="stLock" type="number" min="0" inputmode="numeric" value="${st.lockMinutes}"></div>
       </div>
-      <label class="check" style="margin-bottom:14px"><input type="checkbox" id="stFoto" ${st.fotoCorte !== false ? 'checked' : ''}> Pedir foto do corte pronto ao finalizar o serviço</label>
+      <label class="check" style="margin-bottom:14px"><input type="checkbox" id="stFoto" ${st.fotoCorte !== false ? 'checked' : ''}> Pedir foto do corte pronto ao finalizar o serviço (as fotos são apagadas depois de 24 horas)</label>
       <button class="btn primary" data-act="saveSettings">${ic('check')} Salvar</button>
     </div>
     <div class="card">
@@ -1023,7 +1023,16 @@ const val = (id) => ($('#' + id)?.value ?? '').trim();
 const colorPicker = (cur) => `<div class="colors" id="uColors">${COLORS.map((c) => `<button type="button" style="background:${c}" class="${cur === c ? 'on' : ''}" data-act="pickColor" data-c="${c}"></button>`).join('')}</div><input type="hidden" id="uColor" value="${esc(cur)}">`;
 
 /* ---------- Foto do corte ---------- */
-const hasPhoto = (a) => !!(a.photo || a.photoData);
+const PHOTO_TTL = 24 * 60 * 60 * 1000; // as fotos somem depois de 24 horas
+const photoExpires = (a) => (a.photoAt || a.at) + PHOTO_TTL;
+const hasPhoto = (a) => !!(a.photo || a.photoData) && photoExpires(a) > Date.now();
+const photoLeft = (a) => { const m = Math.max(0, Math.round((photoExpires(a) - Date.now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? z(m % 60) : ''}` : `${m} min`; };
+// tira dos registros as fotos vencidas (os arquivos são apagados pela limpeza automática do Supabase)
+function expirePhotos() {
+  let changed = false;
+  db.atend.forEach((a) => { if ((a.photo || a.photoData) && photoExpires(a) <= Date.now()) { delete a.photo; delete a.photoData; a.photoExpired = true; changed = true; } });
+  return changed;
+}
 const photoUrl = (a) => (a.photo && cloud ? `${cloud.u}/storage/v1/object/public/gestao-fotos/${a.photo.split('/').map(encodeURIComponent).join('/')}` : a.photoData || '');
 const canPhoto = (a) => me && (me.role === 'chefe' || (a.userId === me.id && a.date === today()));
 function compressImage(file) {
@@ -1055,7 +1064,7 @@ function photoStep(a, after) {
   const html = `<div class="photo-step">
     ${after ? `<div class="ok-line">${ic('check')} Serviço registrado · ${n} de ${metaDia(userById(a.userId))} hoje</div>` : ''}
     <h3>Foto do corte pronto</h3>
-    <p>Tire uma foto do cliente com o corte finalizado.</p>
+    <p>Tire uma foto do cliente com o corte finalizado. A foto fica disponível por <b>24 horas</b> e depois é apagada.</p>
     <label class="photo-drop" for="photoInp" id="photoBox"><span class="cam">${ic('camera')}</span><b>Tirar foto</b><small>${esc(a.serviceName || '')} · ${esc(a.time)}</small></label>
     <input type="file" id="photoInp" accept="image/*" capture="environment" class="hidden" data-ch="photo" data-id="${a.id}">
     <div class="modal-f">
@@ -1078,6 +1087,7 @@ function photoView(a) {
     <div class="detail-row"><span>Barbeiro</span><span>${esc(u?.name || 'Removido')}</span></div>
     <div class="detail-row"><span>Serviço</span><span>${esc(a.serviceName || '—')}</span></div>
     <div class="detail-row"><span>Quando</span><span>${fmtDate(a.date)} às ${esc(a.time)}</span></div>
+    <div class="detail-row"><span>Apagada em</span><span>${photoLeft(a)}</span></div>
     ${canPhoto(a) ? `<div class="modal-f"><button class="btn" data-act="addPhoto" data-id="${a.id}">${ic('camera')} Trocar foto</button></div>` : ''}`);
 }
 const DUP_MS = 2 * 60000;
@@ -1228,7 +1238,7 @@ const TUTORIAL = {
     ['scissors', '#F2522E', 'Bem-vindo!', 'Aqui você registra cada atendimento em segundos. Ao entrar, a sua <b>entrada no ponto</b> já é registrada.'],
     ['scissors', '#7C5CFC', '1. Terminou? Toque no serviço', 'Na tela <b>Atender</b>, toque no que você fez: Apenas corte, Corte + barba, Apenas barba, Sobrancelha…'],
     ['dollar', '#16A5D8', '2. Pergunte o pagamento', 'Pergunte ao cliente: <b>PIX, débito, crédito ou espécie?</b> Toque na opção e depois em <b>Finalizar serviço</b>. Pronto, conta +1.'],
-    ['camera', '#22B455', '3. Foto do corte', 'Depois de finalizar, toque em <b>Tirar foto</b> e fotografe o cliente com o corte pronto. Se não der, toque em <b>Pular</b>: dá para adicionar a foto depois pela lista de hoje (ícone da câmera).'],
+    ['camera', '#22B455', '3. Foto do corte', 'Depois de finalizar, toque em <b>Tirar foto</b> e fotografe o cliente com o corte pronto. Se não der, toque em <b>Pular</b>: dá para adicionar a foto depois pela lista de hoje (ícone da câmera). As fotos são apagadas depois de 24 horas.'],
     ['undo', '#E3A008', 'Errou? Desfaça', 'Logo depois aparece <b>Desfazer</b>. Você também pode apagar no histórico em até 10 minutos.'],
     ['target', '#22B455', 'Acompanhe a sua meta', 'Na tela inicial você vê quantos atendimentos fez hoje e no mês, e quanto falta para a meta.'],
     ['power', '#E84393', 'Fim do dia', `Toque em <b>Encerrar expediente</b> ao ir embora. Se esquecer, o sistema encerra sozinho às ${esc(db.settings.closeTime)}. Ele funciona ${hoursText()}.`],
@@ -2108,7 +2118,8 @@ setInterval(() => {
   const now = Date.now();
   if (now - lastShiftCheck > 20000) {
     lastShiftCheck = now;
-    if (closeStaleShifts()) { save(); if (me && !$('#modalBg')) render(); }
+    const ph = expirePhotos();
+    if (closeStaleShifts() || ph) { save(); if (me && !$('#modalBg')) render(); }
   }
   if (me) {
     if (me.role === 'operador') {
@@ -2137,7 +2148,7 @@ window.addEventListener('storage', (e) => {
   if (!$('#modalBg')) render();
 });
 
-if (closeStaleShifts()) save();
+if (closeStaleShifts() | expirePhotos()) save();
 restoreSession();
 render();
 if (cloud) cloudPull().then(() => {
