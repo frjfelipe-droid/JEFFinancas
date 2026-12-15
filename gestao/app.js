@@ -545,7 +545,7 @@ function atendTable(list, { showUser = true, showDate = true } = {}) {
     <tbody>${list.map((a) => { const u = userById(a.userId); const s = svcById(a.serviceId); return `<tr>
       ${showDate ? `<td data-label="Data">${fmtDate(a.date)}</td>` : ''}<td data-label="Hora"><b style="font-weight:600">${esc(a.time)}</b></td>
       ${showUser ? `<td data-label="Barbeiro"><div class="person">${avatar(u, 'sm')}${esc(u?.name || 'Removido')}</div></td>` : ''}
-      <td data-label="Serviço" class="${showUser ? '' : 'full'}">${esc(s?.emoji || '')} ${esc(a.serviceName || s?.name || '—')}${a.by && a.by !== a.userId ? ' <small style="color:var(--muted)">(chefe)</small>' : ''}</td>
+      <td data-label="Serviço" class="${showUser ? '' : 'full'}">${esc(s?.emoji || '')} ${esc(a.serviceName || s?.name || '—')}${a.by && a.by !== a.userId ? ' <small style="color:var(--muted)">(chefe)</small>' : ''}${me.role === 'chefe' && prevSame(a) ? ' <span class="chip ajustar plain" title="Mesmo barbeiro e serviço com menos de 2 minutos de diferença">repetido?</span>' : ''}</td>
       <td data-label="Pagamento">${payChip(a.pay)}</td>
       <td data-label="Valor">${a.price ? fmtBRL(a.price) : '—'}</td>
       <td class="act"><div class="row-actions">${me.role === 'chefe' ? `<button data-act="editAtend" data-id="${a.id}" title="Editar">${ic('edit')}</button>` : ''}${canDelete(a) ? `<button data-act="delAtend" data-id="${a.id}" title="Apagar">${ic('trash')}</button>` : ''}</div></td>
@@ -1020,9 +1020,14 @@ function toast(msg, type = '', action = '', ms = 3200) {
 const val = (id) => ($('#' + id)?.value ?? '').trim();
 const colorPicker = (cur) => `<div class="colors" id="uColors">${COLORS.map((c) => `<button type="button" style="background:${c}" class="${cur === c ? 'on' : ''}" data-act="pickColor" data-c="${c}"></button>`).join('')}</div><input type="hidden" id="uColor" value="${esc(cur)}">`;
 
+const DUP_MS = 2 * 60000;
+// atendimento anterior do mesmo barbeiro e serviço feito pouco antes (provável toque repetido)
+const prevSame = (a) => db.atend.find((x) => x.id !== a.id && x.userId === a.userId && x.serviceId === a.serviceId && x.at <= a.at && a.at - x.at < DUP_MS && (x.at < a.at || x.id < a.id));
 function paySheet(s) {
   S.pay = '';
+  const last = db.atend.filter((x) => x.userId === me.id && x.serviceId === s.id && Date.now() - x.at < DUP_MS).sort((x, y) => y.at - x.at)[0];
   openModal(`<div class="pay-head"><span class="em">${esc(s.emoji || '✂️')}</span><div><small>Finalizar atendimento</small><h3>${esc(s.name)}</h3>${s.price ? `<span class="price">${fmtBRL(s.price)}</span>` : ''}</div><button class="more" data-act="closeModal">${ic('x')}</button></div>
+    ${last ? `<div class="closed-note">${ic('alert')}<span>Você já registrou <b>${esc(s.name)}</b> às ${esc(last.time)} (${ago(last.at)}). Só continue se for <b>outro cliente</b>.</span></div>` : ''}
     <div class="pay-q">Como o cliente pagou?</div>
     <div class="pay-grid">${Object.entries(PAY).map(([k, p]) => `<button class="pay-opt" data-act="pickPay" data-k="${k}" style="--c:${p.color}"><span class="tick">${ic('check')}</span><span class="pic">${ic(p.icon)}</span><b>${p.label}</b><small>${p.sub}</small></button>`).join('')}</div>
     <button class="btn primary block lg" id="payGo" data-act="finishAtend" data-id="${s.id}" disabled>${ic('check')} Finalizar serviço</button>`);
