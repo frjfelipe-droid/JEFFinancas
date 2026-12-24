@@ -303,7 +303,7 @@ const S = {
   mini: localStorage.getItem('gestao.mini') === '1',
   groupOpen: localStorage.getItem('gestao.group') !== '0',
   pay: '',
-  com: { period: 'hoje', from: today(), to: today() },
+  com: { period: 'semana', from: today(), to: today() },
 };
 let lastActivity = Date.now();
 let renderLater = false;
@@ -804,43 +804,46 @@ function pontoOpHtml() {
 /* ---------- COMISSÕES ---------- */
 function comRange() {
   const c = S.com; const t = today();
+  const st = comStart();
+  const clip = ([f, e]) => [f < st ? st : f, e];
+  if (c.period === 'semana') { const d = parseISO(t); const back = (d.getDay() + 6) % 7; return clip([addDays(t, -back), t]); }
   if (c.period === 'hoje') return [t, t];
   if (c.period === 'ontem') return [addDays(t, -1), addDays(t, -1)];
-  if (c.period === '7') return [addDays(t, -6), t];
-  if (c.period === 'mes') return [monthStart(), t];
-  return [c.from || t, c.to || t];
+  if (c.period === 'mes') return clip([monthStart(), t]);
+  return clip([c.from || t, c.to || t]);
 }
 function comissoesHtml() {
   const chefe = me.role === 'chefe';
   const [from, to] = comRange();
   const people = chefe ? db.users.filter((u) => u.role === 'operador' && (u.active || atendOf(u.id, from, to).length || balanceOf(u.id) > 0)).sort((a, b) => a.name.localeCompare(b.name)) : [me];
-  const rows = people.map((u) => { const l = atendOf(u.id, from, to); return { u, n: l.length, fat: sumPrice(l), com: sumCom(l), paid: paidTo(u.id, from, to), bal: balanceOf(u.id), key: userPixKey(u) }; });
-  const fat = rows.reduce((t, r) => t + r.fat, 0), com = round2(rows.reduce((t, r) => t + r.com, 0)), bal = round2(rows.reduce((t, r) => t + Math.max(0, r.bal), 0));
+  const rows = people.map((u) => { const l = from <= to ? atendOf(u.id, from, to) : []; const pc = periodCom(u.id, from, to); return { u, n: l.length, fat: sumPrice(l), com: pc.com, paid: pc.paid, left: pc.left, bal: balanceOf(u.id), key: userPixKey(u) }; });
+  const fat = rows.reduce((t, r) => t + r.fat, 0), com = round2(rows.reduce((t, r) => t + r.com, 0)), bal = round2(rows.reduce((t, r) => t + Math.max(0, r.left), 0));
   const kpi = (icon, cls, label, v) => `<div class="card kpi"><div class="kic" style="background:var(--${cls === 'orange' ? 'accent' : cls}-soft);color:var(--${cls === 'orange' ? 'accent' : cls})">${ic(icon)}</div><small>${label}</small><strong>${v}</strong></div>`;
   const pays = db.payouts.filter((p) => (chefe || p.userId === me.id) && p.date >= from && p.date <= to).sort((a, b) => b.at - a.at);
   return `
-  <div class="page-title"><div><h1>${chefe ? 'Comissões' : 'Minhas comissões'}</h1><p>${chefe ? `Padrão de ${defaultRate()}% por serviço · pague cada barbeiro com Pix copia e cola` : 'Quanto você ganhou em cada atendimento'}</p></div>
+  <div class="page-title"><div><h1>${chefe ? 'Comissões' : 'Minhas comissões'}</h1><p>${from > to ? 'Período antes do início das comissões' : from === to ? fmtDate(from) : `${fmtDate(from)} a ${fmtDate(to)}`} · ${defaultRate()}% de cada serviço · contando desde ${fmtDate(comStart())}</p></div>
     ${chefe ? `<div class="toolbar"><button class="btn" data-act="exportCom">${ic('download')} Excel</button></div>` : ''}</div>
   <div class="card filters"><div class="toolbar">
-    <div class="seg">${[['hoje', 'Hoje'], ['ontem', 'Ontem'], ['7', '7 dias'], ['mes', 'Mês'], ['custom', 'Período']].map(([k, l]) => `<button class="${S.com.period === k ? 'on' : ''}" data-act="comPeriod" data-k="${k}">${l}</button>`).join('')}</div>
+    <div class="seg">${[['hoje', 'Hoje'], ['ontem', 'Ontem'], ['semana', 'Semana'], ['mes', 'Mês'], ['custom', 'Período']].map(([k, l]) => `<button class="${S.com.period === k ? 'on' : ''}" data-act="comPeriod" data-k="${k}">${l}</button>`).join('')}</div>
     ${S.com.period === 'custom' ? `<input type="date" class="input" style="width:auto" data-ch="comFrom" value="${S.com.from}"><input type="date" class="input" style="width:auto" data-ch="comTo" value="${S.com.to}">` : ''}
   </div></div>
   <div class="report-grid">
     ${kpi('dollar', 'green', chefe ? 'Faturado' : 'Você faturou', fmtBRL(fat))}
     ${kpi('award', 'purple', chefe ? 'Comissões dos barbeiros' : 'Sua comissão', fmtBRL(com))}
-    ${chefe ? kpi('home', 'cyan', 'Fica para a barbearia', fmtBRL(round2(fat - com))) : kpi('check', 'cyan', 'Já recebido no período', fmtBRL(rows[0].paid))}
-    ${kpi('clock', 'orange', chefe ? 'Total a pagar (saldo)' : 'A receber (saldo)', fmtBRL(bal))}
+    ${chefe ? kpi('home', 'cyan', 'Fica para a barbearia', fmtBRL(round2(fat - com))) : kpi('check', 'cyan', 'Já recebido', fmtBRL(rows[0].paid))}
+    ${kpi('clock', 'orange', chefe ? 'Falta pagar' : 'Falta receber', fmtBRL(bal))}
   </div>
   ${!chefe && !rows[0].key ? `<div class="card" style="margin-bottom:18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap"><div style="flex:1;min-width:200px"><b>Cadastre a sua chave Pix</b><br><small style="color:var(--muted)">É para onde o chefe envia a sua comissão.</small></div><button class="btn primary" data-act="go" data-v="ajustes">${ic('key')} Cadastrar</button></div>` : ''}
   <div class="card" style="margin-bottom:18px">
     <div class="card-h"><h3>${chefe ? 'Por barbeiro' : 'Resumo'}</h3></div>
-    ${rows.length ? `<div class="tbl-wrap"><table class="rt"><thead><tr><th>Barbeiro</th><th>Atendimentos</th><th>Faturado</th><th>Comissão</th><th>Saldo a receber</th>${chefe ? '<th>Chave Pix</th><th></th>' : ''}</tr></thead><tbody>
+    ${rows.length ? `<div class="tbl-wrap"><table class="rt"><thead><tr><th>Barbeiro</th><th>Atendimentos</th><th>Faturado</th><th>Comissão</th><th>Já pago</th><th>Falta pagar</th>${chefe ? '<th>Chave Pix</th><th></th>' : ''}</tr></thead><tbody>
     ${rows.map((r) => `<tr>
       <td class="full"><div class="person">${avatar(r.u, 'sm')}<div>${esc(r.u.name)}<small>${r.u.comissao != null && r.u.comissao !== '' ? `${r.u.comissao}% em tudo` : 'comissão por serviço'}</small></div></div></td>
       <td data-label="Atendimentos">${r.n}</td>
       <td data-label="Faturado">${fmtBRL(r.fat)}</td>
       <td data-label="Comissão"><b style="color:var(--green)">${fmtBRL(r.com)}</b></td>
-      <td data-label="Saldo a receber"><b>${fmtBRL(r.bal)}</b></td>
+      <td data-label="Já pago">${fmtBRL(r.paid)}</td>
+      <td data-label="Falta pagar"><b>${fmtBRL(r.left)}</b></td>
       ${chefe ? `<td data-label="Chave Pix">${r.key ? `<small>${esc(PIX_TYPES[r.u.pixType] || '')}</small><br>${esc(r.u.pixKey)}` : `<button class="link-btn" data-act="editUser" data-id="${r.u.id}">Cadastrar</button>`}</td>
       <td class="act"><div class="row-actions"><button data-act="comDetail" data-id="${r.u.id}" title="Ver cada atendimento">${ic('list')}</button>${r.bal > 0 ? `<button class="pay-btn" data-act="payBarber" data-id="${r.u.id}" title="Pagar">${ic('send')} Pagar</button>` : ''}</div></td>` : ''}
     </tr>`).join('')}</tbody></table></div>` : emptyBox('users', 'Nenhum barbeiro cadastrado.')}
@@ -1072,7 +1075,10 @@ function ajustesHtml() {
         <div class="field"><label>Fecha</label><input class="input" id="stClose" type="time" value="${st.closeTime}"></div>
         <div class="field"><label>Bloquear chefe (min)</label><input class="input" id="stLock" type="number" min="0" inputmode="numeric" value="${st.lockMinutes}"></div>
       </div>
-      <div class="field"><label>Comissão padrão dos barbeiros (%)</label><input class="input" id="stCom" type="number" min="0" max="100" step="0.5" inputmode="decimal" value="${defaultRate()}"></div>
+      <div class="grid2">
+        <div class="field"><label>Comissão padrão dos barbeiros (%)</label><input class="input" id="stCom" type="number" min="0" max="100" step="0.5" inputmode="decimal" value="${defaultRate()}"></div>
+        <div class="field"><label>Comissões contam a partir de</label><input class="input" id="stComStart" type="date" value="${comStart()}"></div>
+      </div>
       <label class="check" style="margin-bottom:14px"><input type="checkbox" id="stFoto" ${st.fotoCorte !== false ? 'checked' : ''}> Pedir foto do corte pronto ao finalizar o serviço (as fotos são apagadas depois de 24 horas)</label>
       <button class="btn primary" data-act="saveSettings">${ic('check')} Salvar</button>
     </div>
@@ -1168,13 +1174,23 @@ const comRate = (a) => (a.com != null ? Number(a.com) : rateFor(a.userId, a.serv
 const comValue = (a) => round2((Number(a.price) || 0) * comRate(a) / 100);
 const sumCom = (list) => round2(list.reduce((t, a) => t + comValue(a), 0));
 const paidTo = (uid, from, to) => round2(db.payouts.filter((p) => p.userId === uid && (!from || p.date >= from) && (!to || p.date <= to)).reduce((t, p) => t + (Number(p.amount) || 0), 0));
-const balanceOf = (uid) => round2(sumCom(atendOf(uid)) - paidTo(uid));
-// dias com comissão ainda não paga (pagamentos abatem do dia mais antigo)
-function unpaidDays(uid) {
+// as comissões contam a partir desta data (o que veio antes não entra no saldo)
+const COM_START_DEFAULT = '2026-12-23';
+const comStart = () => db.settings.comStart || COM_START_DEFAULT;
+// comissão de cada dia e quanto dela já foi pago (pagamentos abatem do dia mais antigo)
+function dayAlloc(uid) {
   const by = {};
-  atendOf(uid).forEach((a) => { by[a.date] = (by[a.date] || 0) + comValue(a); });
+  atendOf(uid, comStart()).forEach((a) => { by[a.date] = (by[a.date] || 0) + comValue(a); });
   let paid = paidTo(uid);
-  return Object.keys(by).sort().map((d) => { const v = round2(by[d]); const use = Math.min(v, paid); paid = round2(paid - use); return { date: d, total: v, left: round2(v - use) }; }).filter((d) => d.left > 0);
+  return Object.keys(by).sort().map((d) => { const v = round2(by[d]); const use = Math.min(v, paid); paid = round2(paid - use); return { date: d, total: v, paid: round2(use), left: round2(v - use) }; });
+}
+const balanceOf = (uid) => round2(dayAlloc(uid).reduce((t, d) => t + d.left, 0));
+const unpaidDays = (uid) => dayAlloc(uid).filter((d) => d.left > 0);
+// comissão de um período: total, pago e o que falta (nunca passa da comissão do período)
+function periodCom(uid, from, to) {
+  const days = dayAlloc(uid).filter((d) => d.date >= from && d.date <= to);
+  const com = round2(days.reduce((t, d) => t + d.total, 0)), paid = round2(days.reduce((t, d) => t + d.paid, 0));
+  return { com, paid, left: round2(com - paid) };
 }
 const PIX_TYPES = { cel: 'Celular', cpf: 'CPF ou CNPJ', email: 'E-mail', evp: 'Chave aleatória' };
 function pixNorm(type, key) {
@@ -1890,6 +1906,7 @@ const A = {
     st.lockMinutes = Math.min(240, Math.max(0, parseInt(val('stLock'), 10) || 0));
     st.fotoCorte = !!$('#stFoto')?.checked;
     const cm = numOrNull(val('stCom')); if (cm != null) st.comissao = cm;
+    const cs = val('stComStart'); if (/^\d{4}-\d{2}-\d{2}$/.test(cs)) st.comStart = cs;
     const nm = val('stMyName'); if (nm) me.name = nm;
     save(); render(); toast('Ajustes salvos');
   },
