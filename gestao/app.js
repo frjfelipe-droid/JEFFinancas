@@ -142,8 +142,8 @@ const PAY = {
 const payChip = (k) => { const p = PAY[k]; return p ? `<span class="pay-chip" style="--c:${p.color}">${ic(p.icon)} ${p.label}</span>` : '<span style="color:var(--muted)">—</span>'; };
 const emptyDb = () => ({
   version: 3,
-  settings: { company: 'Minha Barbearia', metaDia: 10, metaMes: 250, openTime: '09:00', closeTime: '23:59', lockMinutes: 15, chefeHash: '', opCode: DEFAULT_OP_CODE },
-  users: [], services: [], tasks: [], atend: [], shifts: [], notifs: [], logs: [], activity: [],
+  settings: { company: 'Minha Barbearia', metaDia: 10, metaMes: 250, openTime: '09:00', closeTime: '23:59', lockMinutes: 15, chefeHash: '', opCode: DEFAULT_OP_CODE, comissao: 50, pixType: 'cel', pixKey: '', pixName: '', pixCity: '' },
+  users: [], services: [], tasks: [], atend: [], shifts: [], notifs: [], payouts: [], logs: [], activity: [],
 });
 let db = load();
 function load() {
@@ -272,6 +272,7 @@ const S = {
   mini: localStorage.getItem('gestao.mini') === '1',
   groupOpen: localStorage.getItem('gestao.group') !== '0',
   pay: '',
+  com: { period: 'hoje', from: today(), to: today() },
 };
 let lastActivity = Date.now();
 let renderLater = false;
@@ -393,6 +394,7 @@ function navFor() {
     { group: 'Atividade', i: 'activity', children: [
       { v: 'atendimentos', l: 'Atendimentos', dot: '#7C5CFC' },
       { v: 'ponto', l: 'Ponto', dot: '#E84393' },
+      { v: 'comissoes', l: 'Comissões', dot: '#22B455' },
       { v: 'relatorios', l: 'Relatórios', dot: '#F2522E' }] },
     { v: 'equipe', l: 'Equipe', i: 'users', badge: online || '' },
     { v: 'servicos', l: 'Serviços', i: 'tag' },
@@ -401,7 +403,8 @@ function navFor() {
     { v: 'inicio', l: 'Atender', i: 'scissors' },
     { group: 'Atividade', i: 'activity', children: [
       { v: 'atendimentos', l: 'Meus atendimentos', dot: '#7C5CFC' },
-      { v: 'ponto', l: 'Meu ponto', dot: '#E84393' }] },
+      { v: 'ponto', l: 'Meu ponto', dot: '#E84393' },
+      { v: 'comissoes', l: 'Minhas comissões', dot: '#22B455' }] },
     ...(db.tasks.some((x) => x.assignedTo === me.id) ? [{ v: 'tarefas', l: 'Tarefas', i: 'clipboard', badge: myT || '' }] : []),
   ];
   const n = unreadCount();
@@ -492,6 +495,7 @@ function viewHtml() {
     case 'equipe': return equipeHtml();
     case 'servicos': return servicosHtml();
     case 'relatorios': return relatoriosHtml();
+    case 'comissoes': return comissoesHtml();
     case 'avisos': return avisosHtml();
     case 'ajustes': return ajustesHtml();
     default: return '';
@@ -531,8 +535,8 @@ function inicioHtml() {
     <div class="card"><div class="card-h"><h3>Tempo hoje</h3>${ic('clock')}</div>
       <div class="big-num">${sh ? `<span data-dur="${sh.in}" data-base="${shiftsMin(dayShifts(me.id, t).filter((x) => x.out))}"></span>` : fmtMin(shiftsMin(dayShifts(me.id, t)))}</div>
       <small class="hint">${sh ? `Fecha às ${db.settings.closeTime}` : 'Encerrado'}</small></div>
-    <div class="card"><div class="card-h"><h3>Faturado hoje</h3>${ic('dollar')}</div>
-      <div class="big-num" style="font-size:22px">${fmtBRL(sumPrice(mine))}</div><small class="hint">${plural(month.length, 'atendimento', 'atendimentos')} no mês</small></div>
+    <div class="card" data-act="go" data-v="comissoes" style="cursor:pointer"><div class="card-h"><h3>Minha comissão hoje</h3>${ic('dollar')}</div>
+      <div class="big-num" style="font-size:22px;color:var(--green)">${fmtBRL(sumCom(mine))}</div><small class="hint">Faturado ${fmtBRL(sumPrice(mine))} · a receber ${fmtBRL(balanceOf(me.id))}</small></div>
   </div>
   <div class="card">
     <div class="card-h"><h3>Hoje</h3><span class="chip plain" style="background:var(--soft);color:var(--muted)">${plural(mine.length, 'atendimento', 'atendimentos')}</span></div>
@@ -752,6 +756,64 @@ function pontoOpHtml() {
   </div>`;
 }
 
+/* ---------- COMISSÕES ---------- */
+function comRange() {
+  const c = S.com; const t = today();
+  if (c.period === 'hoje') return [t, t];
+  if (c.period === 'ontem') return [addDays(t, -1), addDays(t, -1)];
+  if (c.period === '7') return [addDays(t, -6), t];
+  if (c.period === 'mes') return [monthStart(), t];
+  return [c.from || t, c.to || t];
+}
+function comissoesHtml() {
+  const chefe = me.role === 'chefe';
+  const [from, to] = comRange();
+  const people = chefe ? db.users.filter((u) => u.role === 'operador' && (u.active || atendOf(u.id, from, to).length || balanceOf(u.id) > 0)).sort((a, b) => a.name.localeCompare(b.name)) : [me];
+  const rows = people.map((u) => { const l = atendOf(u.id, from, to); return { u, n: l.length, fat: sumPrice(l), com: sumCom(l), paid: paidTo(u.id, from, to), bal: balanceOf(u.id), key: userPixKey(u) }; });
+  const fat = rows.reduce((t, r) => t + r.fat, 0), com = round2(rows.reduce((t, r) => t + r.com, 0)), bal = round2(rows.reduce((t, r) => t + Math.max(0, r.bal), 0));
+  const kpi = (icon, cls, label, v) => `<div class="card kpi"><div class="kic" style="background:var(--${cls === 'orange' ? 'accent' : cls}-soft);color:var(--${cls === 'orange' ? 'accent' : cls})">${ic(icon)}</div><small>${label}</small><strong>${v}</strong></div>`;
+  const pays = db.payouts.filter((p) => (chefe || p.userId === me.id) && p.date >= from && p.date <= to).sort((a, b) => b.at - a.at);
+  return `
+  <div class="page-title"><div><h1>${chefe ? 'Comissões' : 'Minhas comissões'}</h1><p>${chefe ? `Padrão de ${defaultRate()}% por serviço · pague cada barbeiro com Pix copia e cola` : 'Quanto você ganhou em cada atendimento'}</p></div>
+    ${chefe ? `<div class="toolbar"><button class="btn" data-act="exportCom">${ic('download')} Excel</button></div>` : ''}</div>
+  <div class="card filters"><div class="toolbar">
+    <div class="seg">${[['hoje', 'Hoje'], ['ontem', 'Ontem'], ['7', '7 dias'], ['mes', 'Mês'], ['custom', 'Período']].map(([k, l]) => `<button class="${S.com.period === k ? 'on' : ''}" data-act="comPeriod" data-k="${k}">${l}</button>`).join('')}</div>
+    ${S.com.period === 'custom' ? `<input type="date" class="input" style="width:auto" data-ch="comFrom" value="${S.com.from}"><input type="date" class="input" style="width:auto" data-ch="comTo" value="${S.com.to}">` : ''}
+  </div></div>
+  <div class="report-grid">
+    ${kpi('dollar', 'green', chefe ? 'Faturado' : 'Você faturou', fmtBRL(fat))}
+    ${kpi('award', 'purple', chefe ? 'Comissões dos barbeiros' : 'Sua comissão', fmtBRL(com))}
+    ${chefe ? kpi('home', 'cyan', 'Fica para a barbearia', fmtBRL(round2(fat - com))) : kpi('check', 'cyan', 'Já recebido no período', fmtBRL(rows[0].paid))}
+    ${kpi('clock', 'orange', chefe ? 'Total a pagar (saldo)' : 'A receber (saldo)', fmtBRL(bal))}
+  </div>
+  ${!chefe && !rows[0].key ? `<div class="card" style="margin-bottom:18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap"><div style="flex:1;min-width:200px"><b>Cadastre a sua chave Pix</b><br><small style="color:var(--muted)">É para onde o chefe envia a sua comissão.</small></div><button class="btn primary" data-act="go" data-v="ajustes">${ic('key')} Cadastrar</button></div>` : ''}
+  <div class="card" style="margin-bottom:18px">
+    <div class="card-h"><h3>${chefe ? 'Por barbeiro' : 'Resumo'}</h3></div>
+    ${rows.length ? `<div class="tbl-wrap"><table class="rt"><thead><tr><th>Barbeiro</th><th>Atendimentos</th><th>Faturado</th><th>Comissão</th><th>Saldo a receber</th>${chefe ? '<th>Chave Pix</th><th></th>' : ''}</tr></thead><tbody>
+    ${rows.map((r) => `<tr>
+      <td class="full"><div class="person">${avatar(r.u, 'sm')}<div>${esc(r.u.name)}<small>${r.u.comissao != null && r.u.comissao !== '' ? `${r.u.comissao}% em tudo` : 'comissão por serviço'}</small></div></div></td>
+      <td data-label="Atendimentos">${r.n}</td>
+      <td data-label="Faturado">${fmtBRL(r.fat)}</td>
+      <td data-label="Comissão"><b style="color:var(--green)">${fmtBRL(r.com)}</b></td>
+      <td data-label="Saldo a receber"><b>${fmtBRL(r.bal)}</b></td>
+      ${chefe ? `<td data-label="Chave Pix">${r.key ? `<small>${esc(PIX_TYPES[r.u.pixType] || '')}</small><br>${esc(r.u.pixKey)}` : `<button class="link-btn" data-act="editUser" data-id="${r.u.id}">Cadastrar</button>`}</td>
+      <td class="act"><div class="row-actions"><button data-act="comDetail" data-id="${r.u.id}" title="Ver cada atendimento">${ic('list')}</button>${r.bal > 0 ? `<button class="pay-btn" data-act="payBarber" data-id="${r.u.id}" title="Pagar">${ic('send')} Pagar</button>` : ''}</div></td>` : ''}
+    </tr>`).join('')}</tbody></table></div>` : emptyBox('users', 'Nenhum barbeiro cadastrado.')}
+  </div>
+  ${!chefe ? `<div class="card" style="margin-bottom:18px"><div class="card-h"><h3>Cada atendimento</h3></div>${comAtendTable(atendOf(me.id, from, to).sort((a, b) => b.at - a.at))}</div>` : ''}
+  <div class="card"><div class="card-h"><h3>Pagamentos de comissão</h3></div>
+    ${pays.length ? `<div class="tbl-wrap"><table class="rt"><thead><tr><th>Data</th>${chefe ? '<th>Barbeiro</th>' : ''}<th>Valor</th><th>Pago por</th>${chefe ? '<th></th>' : ''}</tr></thead><tbody>
+      ${pays.map((p) => `<tr><td data-label="Data">${fmtDate(p.date)} ${hm(p.at)}</td>${chefe ? `<td data-label="Barbeiro">${esc(userById(p.userId)?.name || 'Removido')}</td>` : ''}<td data-label="Valor"><b>${fmtBRL(p.amount)}</b></td><td data-label="Pago por">${esc(userById(p.by)?.name || '—')}</td>${chefe ? `<td class="act"><div class="row-actions"><button data-act="delPayout" data-id="${p.id}" title="Apagar">${ic('trash')}</button></div></td>` : ''}</tr>`).join('')}
+    </tbody></table></div>` : emptyBox('send', 'Nenhum pagamento neste período.')}
+  </div>`;
+}
+function comAtendTable(list) {
+  if (!list.length) return emptyBox('scissors', 'Nenhum atendimento neste período.');
+  return `<div class="tbl-wrap"><table class="rt"><thead><tr><th>Data</th><th>Hora</th><th>Serviço</th><th>Valor</th><th>%</th><th>Comissão</th></tr></thead><tbody>
+    ${list.map((a) => `<tr><td data-label="Data">${fmtDate(a.date)}</td><td data-label="Hora">${esc(a.time)}</td><td data-label="Serviço" class="full">${esc(a.serviceName || '—')}</td><td data-label="Valor">${a.price ? fmtBRL(a.price) : '<span style="color:var(--accent)">sem valor</span>'}</td><td data-label="%">${comRate(a)}%</td><td data-label="Comissão"><b style="color:var(--green)">${fmtBRL(comValue(a))}</b></td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+
 /* ---------- AVISOS ---------- */
 function avisosHtml() {
   const list = myNotifs();
@@ -893,7 +955,7 @@ function relatoriosHtml() {
   const perSvc = svcs.map((s) => ({ s, n: list.filter((a) => a.serviceId === s.id).length })).filter((x) => x.n).sort((a, b) => b.n - a.n);
   const maxU = Math.max(1, ...per.map((x) => x.n)); const maxS = Math.max(1, ...perSvc.map((x) => x.n));
   const workDays = per.reduce((s, x) => s + x.days, 0);
-  const kpi = (icon, cls, label, v) => `<div class="card kpi"><div class="kic" style="background:var(--${cls}-soft);color:var(--${cls === 'orange' ? 'accent' : cls})">${ic(icon)}</div><small>${label}</small><strong>${v}</strong></div>`;
+  const kpi = (icon, cls, label, v) => `<div class="card kpi"><div class="kic" style="background:var(--${cls === 'orange' ? 'accent' : cls}-soft);color:var(--${cls === 'orange' ? 'accent' : cls})">${ic(icon)}</div><small>${label}</small><strong>${v}</strong></div>`;
   return `
   <div class="page-title"><div><h1>Relatórios</h1><p>${fmtDate(from)} até ${fmtDate(to)}</p></div>
     <div class="toolbar"><button class="btn" data-act="exportAtend" data-rep="1">${ic('download')} Atendimentos</button><button class="btn" data-act="exportPonto" data-rep="1">${ic('download')} Ponto</button><button class="btn" data-act="print">${ic('printer')}</button></div></div>
@@ -941,6 +1003,10 @@ function ajustesHtml() {
     return `<div class="page-title"><div><h1>Ajustes</h1><p>Aparência, notificações e ajuda</p></div></div>
     <div class="two-col">${themeCard}${notifCard}
       <div class="card"><div class="card-h"><h3>Meu perfil</h3></div><div class="member-top">${avatar(me, 'lg')}<div><b style="font-size:16px">${esc(me.name)}</b><small>${esc(me.cargo || 'Barbeiro')} · meta ${metaDia(me)}/dia, ${metaMes(me)}/mês</small></div></div></div>
+      <div class="card"><div class="card-h"><h3>Minha chave Pix</h3>${ic('pix')}</div>
+        <p style="color:var(--muted);font-size:13px;line-height:1.6;margin-bottom:14px">É para onde o chefe envia a sua comissão.</p>
+        ${pixFields('me', me.pixType || 'cel', me.pixKey)}
+        <button class="btn primary" data-act="saveMyPix">${ic('check')} Salvar chave Pix</button></div>
     </div>`;
   }
   return `
@@ -961,6 +1027,7 @@ function ajustesHtml() {
         <div class="field"><label>Fecha</label><input class="input" id="stClose" type="time" value="${st.closeTime}"></div>
         <div class="field"><label>Bloquear chefe (min)</label><input class="input" id="stLock" type="number" min="0" inputmode="numeric" value="${st.lockMinutes}"></div>
       </div>
+      <div class="field"><label>Comissão padrão dos barbeiros (%)</label><input class="input" id="stCom" type="number" min="0" max="100" step="0.5" inputmode="decimal" value="${defaultRate()}"></div>
       <label class="check" style="margin-bottom:14px"><input type="checkbox" id="stFoto" ${st.fotoCorte !== false ? 'checked' : ''}> Pedir foto do corte pronto ao finalizar o serviço (as fotos são apagadas depois de 24 horas)</label>
       <button class="btn primary" data-act="saveSettings">${ic('check')} Salvar</button>
     </div>
@@ -975,6 +1042,16 @@ function ajustesHtml() {
     </div>
     ${themeCard}
     ${notifCard}
+    <div class="card">
+      <div class="card-h"><h3>Pix da barbearia</h3>${ic('pix')}</div>
+      <p style="color:var(--muted);font-size:13px;line-height:1.6;margin-bottom:14px">Quando o cliente paga no PIX, aparece um QR Code com o valor do serviço e esta chave. O dinheiro cai direto na conta da barbearia.</p>
+      ${pixFields('st', st.pixType || 'cel', st.pixKey)}
+      <div class="grid2">
+        <div class="field"><label>Nome do recebedor</label><input class="input" id="stPixName" value="${esc(st.pixName || st.company)}" maxlength="25"></div>
+        <div class="field"><label>Cidade</label><input class="input" id="stPixCity" value="${esc(st.pixCity || '')}" maxlength="15" placeholder="Ex.: São Paulo"></div>
+      </div>
+      <button class="btn primary" data-act="saveShopPix">${ic('check')} Salvar Pix</button>
+    </div>
     ${cloudCardHtml()}
     <div class="card">
       <div class="card-h"><h3>Cópia de segurança e dados</h3></div>
@@ -1021,6 +1098,87 @@ function toast(msg, type = '', action = '', ms = 3200) {
 }
 const val = (id) => ($('#' + id)?.value ?? '').trim();
 const colorPicker = (cur) => `<div class="colors" id="uColors">${COLORS.map((c) => `<button type="button" style="background:${c}" class="${cur === c ? 'on' : ''}" data-act="pickColor" data-c="${c}"></button>`).join('')}</div><input type="hidden" id="uColor" value="${esc(cur)}">`;
+
+/* ---------- Comissões e Pix ---------- */
+const round2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
+const numOrNull = (v) => { const n = parseFloat(String(v || '').replace(',', '.')); return n >= 0 ? Math.min(100, n) : null; };
+const defaultRate = () => (Number.isFinite(Number(db.settings.comissao)) ? Number(db.settings.comissao) : 50);
+function rateFor(uid, sid) {
+  const u = userById(uid); const sv = svcById(sid);
+  if (u && u.comissao != null && u.comissao !== '') return Number(u.comissao);
+  if (sv && sv.comissao != null && sv.comissao !== '') return Number(sv.comissao);
+  return defaultRate();
+}
+const comRate = (a) => (a.com != null ? Number(a.com) : rateFor(a.userId, a.serviceId));
+const comValue = (a) => round2((Number(a.price) || 0) * comRate(a) / 100);
+const sumCom = (list) => round2(list.reduce((t, a) => t + comValue(a), 0));
+const paidTo = (uid, from, to) => round2(db.payouts.filter((p) => p.userId === uid && (!from || p.date >= from) && (!to || p.date <= to)).reduce((t, p) => t + (Number(p.amount) || 0), 0));
+const balanceOf = (uid) => round2(sumCom(atendOf(uid)) - paidTo(uid));
+// dias com comissão ainda não paga (pagamentos abatem do dia mais antigo)
+function unpaidDays(uid) {
+  const by = {};
+  atendOf(uid).forEach((a) => { by[a.date] = (by[a.date] || 0) + comValue(a); });
+  let paid = paidTo(uid);
+  return Object.keys(by).sort().map((d) => { const v = round2(by[d]); const use = Math.min(v, paid); paid = round2(paid - use); return { date: d, total: v, left: round2(v - use) }; }).filter((d) => d.left > 0);
+}
+const PIX_TYPES = { cel: 'Celular', cpf: 'CPF ou CNPJ', email: 'E-mail', evp: 'Chave aleatória' };
+function pixNorm(type, key) {
+  key = String(key || '').trim();
+  if (!key) return '';
+  if (type === 'email') return key.toLowerCase();
+  if (type === 'evp') return key.toLowerCase();
+  const d = key.replace(/\D/g, '');
+  if (type === 'cpf') return d;
+  if (type === 'cel') return d.length >= 12 && d.startsWith('55') ? '+' + d : '+55' + d;
+  return key;
+}
+function pixValid(type, key) {
+  const k = pixNorm(type, key);
+  if (type === 'email') return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(k) && k.length <= 77;
+  if (type === 'cpf') return k.length === 11 || k.length === 14;
+  if (type === 'cel') return /^\+55\d{10,11}$/.test(k);
+  if (type === 'evp') return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(k);
+  return false;
+}
+const pixText = (v, max) => (String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, max) || 'NA');
+const emv = (id, v) => id + String(v.length).padStart(2, '0') + v;
+function crc16(str) {
+  let c = 0xFFFF;
+  for (let i = 0; i < str.length; i++) { c ^= str.charCodeAt(i) << 8; for (let j = 0; j < 8; j++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; }
+  return c.toString(16).toUpperCase().padStart(4, '0');
+}
+// BR Code (Pix copia e cola) estático, padrão do Banco Central
+function pixPayload({ key, name, city, amount }) {
+  const p = emv('00', '01') + emv('26', emv('00', 'br.gov.bcb.pix') + emv('01', key)) + emv('52', '0000') + emv('53', '986')
+    + (amount > 0 ? emv('54', amount.toFixed(2)) : '') + emv('58', 'BR') + emv('59', pixText(name, 25)) + emv('60', pixText(city, 15))
+    + emv('62', emv('05', '***')) + '6304';
+  return p + crc16(p);
+}
+function qrSvg(text) {
+  if (typeof qrcode !== 'function') return '';
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+}
+const shopPixKey = () => (pixValid(db.settings.pixType, db.settings.pixKey) ? pixNorm(db.settings.pixType, db.settings.pixKey) : '');
+const userPixKey = (u) => (u && pixValid(u.pixType, u.pixKey) ? pixNorm(u.pixType, u.pixKey) : '');
+const pixCity = () => db.settings.pixCity || 'BRASIL';
+function pixBoxHtml(code, label) {
+  return `<div class="pix-box">
+    <div class="pix-qr">${qrSvg(code)}</div>
+    ${label ? `<small>${label}</small>` : ''}
+    <textarea class="input pix-code" id="pixCode" readonly rows="3">${esc(code)}</textarea>
+    <button type="button" class="btn sm" data-act="copyPix">${ic('copy')} Copiar Pix copia e cola</button>
+  </div>`;
+}
+const pixFields = (pre, type, key) => `<div class="grid2">
+    <div class="field"><label>Tipo da chave Pix</label><select class="input" id="${pre}PixType">${Object.entries(PIX_TYPES).map(([k, l]) => `<option value="${k}" ${type === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="field"><label>Chave Pix</label><input class="input" id="${pre}PixKey" value="${esc(key || '')}" placeholder="Ex.: (11) 99999-9999" autocomplete="off"></div>
+  </div>`;
+function readPix(pre) {
+  const type = val(pre + 'PixType') || 'cel', key = val(pre + 'PixKey');
+  if (key && !pixValid(type, key)) return { error: `Chave Pix inválida para o tipo “${PIX_TYPES[type]}”.` };
+  return { type, key };
+}
 
 /* ---------- Foto do corte ---------- */
 const PHOTO_TTL = 24 * 60 * 60 * 1000; // as fotos somem depois de 24 horas
@@ -1100,6 +1258,7 @@ function paySheet(s) {
     ${last ? `<div class="closed-note">${ic('alert')}<span>Você já registrou <b>${esc(s.name)}</b> às ${esc(last.time)} (${ago(last.at)}). Só continue se for <b>outro cliente</b>.</span></div>` : ''}
     <div class="pay-q">Como o cliente pagou?</div>
     <div class="pay-grid">${Object.entries(PAY).map(([k, p]) => `<button class="pay-opt" data-act="pickPay" data-k="${k}" style="--c:${p.color}"><span class="tick">${ic('check')}</span><span class="pic">${ic(p.icon)}</span><b>${p.label}</b><small>${p.sub}</small></button>`).join('')}</div>
+    <div id="pixSlot" data-price="${Number(s.price) || 0}"></div>
     <button class="btn primary block lg" id="payGo" data-act="finishAtend" data-id="${s.id}" disabled>${ic('check')} Finalizar serviço</button>`);
 }
 function taskForm(t) {
@@ -1150,6 +1309,8 @@ function userForm(u) {
       <div class="field"><label>Meta/dia (vazio = ${db.settings.metaDia})</label><input class="input" id="uMetaDia" type="number" min="1" inputmode="numeric" value="${esc(u.metaDia || '')}"></div>
       <div class="field"><label>Meta/mês (vazio = ${db.settings.metaMes})</label><input class="input" id="uMetaMes" type="number" min="1" inputmode="numeric" value="${esc(u.metaMes || '')}"></div>
     </div>
+    <div class="field"><label>Comissão em todos os serviços (%) · vazio = usar a % de cada serviço</label><input class="input" id="uCom" type="number" min="0" max="100" step="0.5" inputmode="decimal" value="${u.comissao ?? ''}" placeholder="Padrão ${defaultRate()}%"></div>
+    ${pixFields('u', u.pixType || 'cel', u.pixKey)}
     <div class="field"><label>Cor</label>${colorPicker(u.color)}</div>
     ${!isNew ? `<label class="check"><input type="checkbox" id="uActive" ${u.active ? 'checked' : ''}> Ativo (aparece na lista para entrar)</label>` : ''}
     <div class="modal-f">
@@ -1181,6 +1342,7 @@ function svcForm(s) {
       <div class="field"><label>Ícone (emoji)</label><input class="input" id="sEmoji" value="${esc(s.emoji || '')}" maxlength="12"></div>
     </div>
     <div class="field"><label>Preço</label><input class="input" id="sPrice" type="number" min="0" step="0.01" inputmode="decimal" value="${s.price || ''}" placeholder="Ex.: 35"></div>
+    <div class="field"><label>Comissão do barbeiro (%) · vazio = padrão de ${defaultRate()}%</label><input class="input" id="sCom" type="number" min="0" max="100" step="0.5" inputmode="decimal" value="${s.comissao ?? ''}" placeholder="${defaultRate()}"></div>
     <div class="field"><label>Cor</label>${colorPicker(s.color)}</div>
     <label class="check"><input type="checkbox" id="sActive" ${s.active !== false ? 'checked' : ''}> Mostrar como botão para os barbeiros</label>
     <div class="modal-f">${!isNew ? `<button class="btn danger" data-act="delSvc" data-id="${s.id}" style="margin-right:auto">${ic('trash')}</button>` : ''}<button class="btn" data-act="closeModal">Cancelar</button><button class="btn primary" data-act="saveSvc" data-id="${s.id || ''}">${ic('check')} Salvar</button></div>`);
@@ -1313,6 +1475,13 @@ const A = {
     S.pay = el.dataset.k;
     $$('.pay-opt').forEach((b) => b.classList.toggle('on', b === el));
     const go = $('#payGo'); if (go) { go.disabled = false; go.innerHTML = `${ic('check')} Finalizar serviço · ${PAY[S.pay].label}`; }
+    const slot = $('#pixSlot');
+    if (slot) {
+      const price = Number(slot.dataset.price) || 0, key = shopPixKey();
+      slot.innerHTML = S.pay !== 'pix' ? '' : key && price > 0
+        ? pixBoxHtml(pixPayload({ key, name: db.settings.pixName || db.settings.company, city: pixCity(), amount: price }), `Mostre ao cliente · ${fmtBRL(price)} para ${esc(db.settings.pixName || db.settings.company)}. Confira no banco antes de finalizar.`)
+        : `<div class="closed-note">${ic('alert')}<span>${!key ? (me.role === 'chefe' ? 'Cadastre a chave Pix da barbearia em Ajustes para gerar o QR Code.' : 'O chefe ainda não cadastrou a chave Pix da barbearia.') : 'Serviço sem valor: não dá para gerar o QR Code.'}</span></div>`;
+    }
     if (navigator.vibrate) navigator.vibrate(15);
   },
   finishAtend(el) {
@@ -1320,7 +1489,7 @@ const A = {
     if (!s || !S.pay || finishing) return;
     finishing = true;
     const now = Date.now();
-    const a = { id: uid(), userId: me.id, serviceId: s.id, serviceName: s.name, price: Number(s.price) || 0, pay: S.pay, date: today(), time: nowTime(), at: now, by: me.id };
+    const a = { id: uid(), userId: me.id, serviceId: s.id, serviceName: s.name, price: Number(s.price) || 0, com: rateFor(me.id, s.id), pay: S.pay, date: today(), time: nowTime(), at: now, by: me.id };
     db.atend.push(a);
     startShift(me);
     const sh = openShift(me.id); if (sh) sh.lastSeen = now;
@@ -1387,6 +1556,7 @@ const A = {
     if (val('eaPrice') && !(price >= 0)) return toast('Valor inválido', 'err');
     const s = svcById(val('eaSvc'));
     const before = Number(a.price) || 0;
+    if (s && (s.id !== a.serviceId || u.id !== a.userId || a.com == null)) a.com = rateFor(u.id, s.id);
     a.userId = u.id; a.date = date; a.time = time;
     a.at = parseISO(date).getTime() + toMin(time) * 60000;
     if (s) { a.serviceId = s.id; a.serviceName = s.name; }
@@ -1404,7 +1574,7 @@ const A = {
     const date = val('maDate') || today(), time = val('maTime') || nowTime();
     const at = parseISO(date).getTime() + toMin(time) * 60000;
     const pay = $('input[name=maPay]:checked')?.value || '';
-    db.atend.push({ id: uid(), userId: u.id, serviceId: s.id, serviceName: s.name, price: Number(s.price) || 0, pay, date, time, at, by: me.id });
+    db.atend.push({ id: uid(), userId: u.id, serviceId: s.id, serviceName: s.name, price: Number(s.price) || 0, com: rateFor(u.id, s.id), pay, date, time, at, by: me.id });
     db.atend.sort((a, b) => a.at - b.at);
     addAct(`lançou ${s.name.toLowerCase()} para ${firstName(u)}`);
     save(); closeModal(); render(); toast('Atendimento lançado');
@@ -1413,6 +1583,63 @@ const A = {
     const t = today(); const k = el.dataset.k;
     const r = { hoje: [t, t], ontem: [addDays(t, -1), addDays(t, -1)], 7: [addDays(t, -6), t], mes: [monthStart(), t] }[k];
     S.atFilter.from = r[0]; S.atFilter.to = r[1]; render();
+  },
+  /* comissões */
+  comPeriod(el) { S.com.period = el.dataset.k; render(); },
+  comDetail(el) {
+    const u = userById(el.dataset.id); if (!u) return;
+    const [from, to] = comRange();
+    const l = atendOf(u.id, from, to).sort((a, b) => b.at - a.at);
+    openModal(`${modalHead(`Comissão de ${esc(firstName(u))}`)}
+      <p style="color:var(--muted);font-size:13px;margin-bottom:12px">${from === to ? fmtDate(from) : `${fmtDate(from)} a ${fmtDate(to)}`} · ${plural(l.length, 'atendimento', 'atendimentos')} · <b style="color:var(--green)">${fmtBRL(sumCom(l))}</b></p>
+      ${comAtendTable(l)}
+      <div class="modal-f"><button class="btn" data-act="closeModal">Fechar</button></div>`);
+  },
+  payBarber(el) {
+    const u = userById(el.dataset.id); if (!u) return;
+    const bal = balanceOf(u.id), key = userPixKey(u), days = unpaidDays(u.id);
+    openModal(`${modalHead(`Pagar ${esc(firstName(u))}`)}
+      ${days.length ? `<div class="pay-days"><div class="pay-q" style="margin:0 0 8px">Selecione os dias que vai pagar</div>${days.map((d) => `<label class="check day-row"><input type="checkbox" class="poDay" data-ch="poDay" data-v="${d.left}" data-id="${u.id}" checked> <span>${fmtDate(d.date)}${d.left < d.total ? ' <small>(resto)</small>' : ''}</span><b>${fmtBRL(d.left)}</b></label>`).join('')}</div>` : ''}
+      <div class="field"><label>Valor a pagar (disponível: ${fmtBRL(bal)})</label><input class="input" id="poAmount" type="number" min="0.01" step="0.01" inputmode="decimal" value="${bal.toFixed(2)}" data-in="poAmount" data-id="${u.id}"></div>
+      <div id="poPix">${key ? pixBoxHtml(pixPayload({ key, name: u.name, city: pixCity(), amount: bal }), `Chave ${esc(PIX_TYPES[u.pixType] || '')}: ${esc(u.pixKey)} · cole no app do seu banco`) : `<div class="closed-note">${ic('alert')}<span>${esc(firstName(u))} ainda não tem chave Pix cadastrada. Você pode pagar de outro jeito e só registrar aqui.</span></div>`}</div>
+      <div class="modal-f"><button class="btn" data-act="closeModal">Cancelar</button><button class="btn primary" data-act="confirmPayout" data-id="${u.id}">${ic('check')} Já paguei · registrar</button></div>`);
+  },
+  async confirmPayout(el) {
+    const u = userById(el.dataset.id); if (!u) return;
+    const amount = round2(parseFloat(String(val('poAmount')).replace(',', '.')));
+    if (!(amount > 0)) return toast('Valor inválido', 'err');
+    const bal = balanceOf(u.id);
+    if (amount > bal + 0.001 && !(await ask(`O valor (${fmtBRL(amount)}) é maior que o disponível (${fmtBRL(bal)}). Registrar mesmo assim?`, 'Registrar'))) return;
+    db.payouts.push({ id: uid(), userId: u.id, amount, date: today(), at: Date.now(), by: me.id });
+    addAct(`pagou ${fmtBRL(amount)} de comissão para ${firstName(u)}`);
+    notify(u.id, 'Comissão paga', `Você recebeu ${fmtBRL(amount)} de comissão.`, 'team');
+    save(); closeModal(); render(); toast(`Pagamento de ${fmtBRL(amount)} registrado`);
+  },
+  async delPayout(el) {
+    const p = db.payouts.find((x) => x.id === el.dataset.id); if (!p) return;
+    if (!(await ask(`Apagar o registro de pagamento de <b>${fmtBRL(p.amount)}</b>? O valor volta para o saldo a receber.`, 'Apagar', true))) return;
+    db.payouts = db.payouts.filter((x) => x !== p);
+    addAct(`apagou um pagamento de comissão de ${fmtBRL(p.amount)}`); save(); render(); toast('Pagamento apagado');
+  },
+  copyPix() {
+    const t = $('#pixCode'); if (!t) return;
+    const done = () => toast('Pix copia e cola copiado');
+    if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(done, () => { t.select(); document.execCommand('copy'); done(); });
+    else { t.select(); document.execCommand('copy'); done(); }
+  },
+  exportCom() {
+    const [from, to] = comRange();
+    const list = atendOf('', from, to).sort((a, b) => a.at - b.at);
+    csv([['Data', 'Hora', 'Barbeiro', 'Serviço', 'Valor', '%', 'Comissão', 'Barbearia'], ...list.map((a) => [fmtDate(a.date), a.time, userById(a.userId)?.name || '', a.serviceName, (Number(a.price) || 0).toFixed(2).replace('.', ','), comRate(a), comValue(a).toFixed(2).replace('.', ','), round2((Number(a.price) || 0) - comValue(a)).toFixed(2).replace('.', ',')])], `comissoes_${from}_a_${to}.csv`);
+  },
+  saveShopPix() {
+    const px = readPix('st'); if (px.error) return toast(px.error, 'err');
+    const st = db.settings; st.pixType = px.type; st.pixKey = px.key; st.pixName = val('stPixName'); st.pixCity = val('stPixCity');
+    addAct('atualizou o Pix da barbearia'); save(); render(); toast(px.key ? 'Pix da barbearia salvo' : 'Chave Pix removida');
+  },
+  saveMyPix() {
+    const px = readPix('me'); if (px.error) return toast(px.error, 'err');
+    me.pixType = px.type; me.pixKey = px.key; addAct('atualizou a chave Pix'); save(); render(); toast('Chave Pix salva');
   },
   exportAtend(el) {
     let list, name;
@@ -1519,7 +1746,8 @@ const A = {
     let u = userById(el.dataset.id);
     const isNew = !u;
     if (isNew && operators(true).some((x) => x.name.toLowerCase() === name.toLowerCase())) return toast('Já existe um barbeiro com esse nome', 'err');
-    const data = { name, cargo: val('uCargo') || 'Barbeiro', color: val('uColor') || COLORS[0], metaDia: parseInt(val('uMetaDia'), 10) || null, metaMes: parseInt(val('uMetaMes'), 10) || null };
+    const px = readPix('u'); if (px.error) return toast(px.error, 'err');
+    const data = { name, cargo: val('uCargo') || 'Barbeiro', color: val('uColor') || COLORS[0], metaDia: parseInt(val('uMetaDia'), 10) || null, metaMes: parseInt(val('uMetaMes'), 10) || null, comissao: numOrNull(val('uCom')), pixType: px.type, pixKey: px.key };
     if (u) { Object.assign(u, data); const ch = $('#uActive'); if (ch) u.active = ch.checked; addAct(`atualizou o cadastro de ${firstName(u)}`); }
     else { u = Object.assign({ id: uid(), role: 'operador', active: true, createdAt: Date.now() }, data); db.users.push(u); addAct(`cadastrou ${firstName(u)}`); notify(u.id, `Bem-vindo(a) à ${db.settings.company}!`, 'Toque no serviço ao terminar cada atendimento e escolha a forma de pagamento.', 'team'); }
     if (!u.active) { const s = openShift(u.id); if (s) endShift(s, 'chefe'); }
@@ -1544,7 +1772,7 @@ const A = {
   editSvc(el) { const s = svcById(el.dataset.id); if (s) svcForm(s); },
   async saveSvc(el) {
     const name = val('sName'); if (!name) return toast('Digite o nome do serviço', 'err');
-    const data = { name, emoji: val('sEmoji'), price: parseFloat(val('sPrice').replace(',', '.')) || 0, color: val('uColor') || COLORS[0], active: $('#sActive').checked };
+    const data = { name, emoji: val('sEmoji'), price: parseFloat(val('sPrice').replace(',', '.')) || 0, comissao: numOrNull(val('sCom')), color: val('uColor') || COLORS[0], active: $('#sActive').checked };
     const s = svcById(el.dataset.id);
     if (s) Object.assign(s, data); else db.services.push(Object.assign({ id: uid(), order: db.services.length, desc: '' }, data));
     addAct(`${s ? 'editou' : 'criou'} o serviço “${name}”`); save(); closeModal(); render(); toast('Serviço salvo');
@@ -1588,6 +1816,7 @@ const A = {
     st.openTime = open; st.closeTime = close;
     st.lockMinutes = Math.min(240, Math.max(0, parseInt(val('stLock'), 10) || 0));
     st.fotoCorte = !!$('#stFoto')?.checked;
+    const cm = numOrNull(val('stCom')); if (cm != null) st.comissao = cm;
     const nm = val('stMyName'); if (nm) me.name = nm;
     save(); render(); toast('Ajustes salvos');
   },
@@ -1611,6 +1840,13 @@ const A = {
 };
 
 const C = {
+  comFrom(el) { S.com.from = el.value; render(); },
+  comTo(el) { S.com.to = el.value; render(); },
+  poDay(el) {
+    const sum = round2($$('.poDay').filter((c) => c.checked).reduce((t, c) => t + Number(c.dataset.v), 0));
+    const inp = $('#poAmount'); if (inp) inp.value = sum.toFixed(2);
+    refreshPoPix(el.dataset.id);
+  },
   async photo(el) {
     const f = el.files && el.files[0]; if (!f) return;
     const box = $('#photoBox'); if (box) box.classList.add('busy');
@@ -1649,7 +1885,14 @@ const C = {
     rd.readAsText(f);
   },
 };
+function refreshPoPix(uid) {
+  const u = userById(uid), box = $('#poPix'), key = userPixKey(u);
+  if (!u || !box || !key) return;
+  const amount = round2(parseFloat(String(val('poAmount')).replace(',', '.')));
+  box.innerHTML = amount > 0 ? pixBoxHtml(pixPayload({ key, name: u.name, city: pixCity(), amount }), `Chave ${esc(PIX_TYPES[u.pixType] || '')}: ${esc(u.pixKey)} · cole no app do seu banco`) : `<div class="closed-note">${ic('alert')}<span>Selecione um valor para gerar o Pix.</span></div>`;
+}
 const I = {
+  poAmount(el) { refreshPoPix(el.dataset.id); },
   taskQ(el) { S.taskFilter.q = el.value; render(); },
   teamQ(el) { S.teamFilter.q = el.value; render(); },
 };
@@ -1786,7 +2029,7 @@ async function seedDemo() {
    com a última versão conhecida e envia só o que mudou. A cada poucos segundos busca o que
    os outros celulares mudaram. Sem internet, guarda as mudanças e envia depois. */
 const CKEY = 'gestao.cloud', SHKEY = 'gestao.shadow', PKEY = 'gestao.pending';
-const COLL = { user: 'users', service: 'services', task: 'tasks', atend: 'atend', shift: 'shifts', log: 'logs', act: 'activity', notif: 'notifs' };
+const COLL = { user: 'users', service: 'services', task: 'tasks', atend: 'atend', shift: 'shifts', log: 'logs', act: 'activity', notif: 'notifs', payout: 'payouts' };
 const SQL_URL = 'supabase.sql';
 const jget = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
 let cloud = jget(CKEY, null);            // { u: url, k: chave, w: código da equipe, since }
