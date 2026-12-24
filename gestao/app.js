@@ -351,10 +351,18 @@ function render() {
   }
   tick();
 }
+// cor do texto (preto ou branco) com mais contraste sobre a cor de fundo
+function inkOn(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '')); if (!m) return '#fff';
+  const n = parseInt(m[1], 16), f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const L = 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
+  return (1.05 / (L + 0.05)) >= ((L + 0.05) / 0.05) ? '#fff' : '#121214';
+}
 const roleName = (u) => (u.role === 'chefe' ? 'Chefe' : 'Barbeiro');
 function avatar(u, size = '') {
   if (!u) return `<div class="avatar ${size}" style="background:#9AA0AE">?</div>`;
-  return `<div class="avatar ${size}" style="background:${esc(u.color || COLORS[0])}">${esc(initials(u.name))}</div>`;
+  const c = u.color || COLORS[0];
+  return `<div class="avatar ${size}" style="background:${esc(c)};color:${inkOn(c)}">${esc(initials(u.name))}</div>`;
 }
 const emptyBox = (icon, text) => `<div class="empty">${ic(icon)}<div>${text}</div></div>`;
 const progress = (v, max) => { const p = Math.min(100, Math.round((v / Math.max(1, max)) * 100)); return `<div class="progress"><i style="width:${p}%;${p >= 100 ? 'background:var(--green)' : ''}"></i></div>`; };
@@ -636,6 +644,11 @@ function dashboardHtml() {
   return `
   <div class="page-title"><div><h1>Olá, ${esc(firstName(me))} 👋</h1><p>Visão geral da barbearia hoje</p></div>
     <div class="toolbar"><button class="btn" data-act="newUser">${ic('userplus')} Convidar barbeiro</button><button class="btn primary" data-act="manualAtend">${ic('plus')} Lançar atendimento</button></div></div>
+  ${operators(true).length ? (() => { const due = round2(db.users.filter((u) => u.role === 'operador').reduce((t2, u) => t2 + Math.max(0, balanceOf(u.id)), 0)); return `<button class="com-short" data-act="go" data-v="comissoes">
+      <span class="cs-ic">${ic('dollar')}</span>
+      <span class="cs-txt"><b>Comissões</b><small>${due > 0 ? `${fmtBRL(due)} a pagar aos barbeiros` : 'Tudo pago · ver valores de cada barbeiro'}</small></span>
+      <span class="cs-go">Abrir ${ic('arrow')}</span>
+    </button>`; })() : ''}
   ${!operators(true).length ? `<div class="card" style="margin-bottom:18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
       <div class="stat-ic" style="background:var(--accent-soft);color:var(--accent);width:46px;height:46px;border-radius:14px;display:grid;place-items:center">${ic('users')}</div>
       <div style="flex:1;min-width:200px"><b>Convide os seus barbeiros</b><br><small style="color:var(--muted)">Eles entram como Operador com a senha ${esc(db.settings.opCode)} e escolhem o próprio nome.</small></div>
@@ -2309,7 +2322,7 @@ function cloudCardHtml() {
   return `<div class="card">
     <div class="card-h"><h3>Banco online · vários celulares</h3><span class="chip inativo">Desligado</span></div>
     <p style="color:var(--muted);font-size:13px;line-height:1.6;margin-bottom:12px">Hoje os dados ficam só neste aparelho. Ligue o banco online <b>gratuito</b> (Supabase) para todos usarem ao mesmo tempo, cada um no seu celular.</p>
-    <ol style="font-size:13px;line-height:1.9;padding-left:18px;margin-bottom:14px;color:#4A5063">
+    <ol style="font-size:13px;line-height:1.9;padding-left:18px;margin-bottom:14px;color:var(--text2)">
       <li>Crie uma conta grátis em <a href="https://supabase.com/dashboard/sign-up" target="_blank" rel="noopener" style="color:var(--accent)">supabase.com</a> e clique em <b>New project</b>.</li>
       <li>No projeto, abra <b>SQL Editor</b>, cole o código e clique em <b>Run</b>. <button class="btn sm" data-act="copySql">${ic('copy')} Copiar código SQL</button></li>
       <li>Em <b>Project Settings › API</b> (ou <b>Connect</b>), copie a <b>Project URL</b> e a chave <b>anon</b> / <b>publishable</b>, e cole abaixo.</li>

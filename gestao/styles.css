@@ -2,11 +2,11 @@
 @font-face { font-family: 'Montserrat'; src: url('fonts/montserrat.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
 :root {
   --bg: #ECECEE; --card: #FFFFFF; --side: #FFFFFF; --side-hover: #F4F4F5; --side-active: #EDEDEF;
-  --text: #121214; --text2: #3F3F46; --muted: #8A8A93; --line: #E6E6E9; --soft: #F4F4F5; --input: #FFFFFF;
+  --text: #121214; --text2: #3F3F46; --muted: #6B6B74; --line: #E6E6E9; --soft: #F4F4F5; --input: #FFFFFF;
   --accent: #141416; --accent-2: #3B3B42; --accent-soft: #ECECEE; --on-accent: #FFFFFF;
   --danger: #E5484D; --danger-soft: #FDECEC;
   --green: #1F9D55; --green-soft: #E5F5EC; --purple: #6E56CF; --purple-soft: #EEEBFA; --pink: #D6409F;
-  --cyan: #1C8EC4; --cyan-soft: #E3F2FA; --yellow: #C98A04; --yellow-soft: #FBF3DE;
+  --cyan: #1C8EC4; --cyan-soft: #E3F2FA; --yellow: #8A5A00; --yellow-soft: #FBF3DE;
   --feat-bg: linear-gradient(135deg, #0F0F11 0%, #2B2B30 55%, #18181B 100%); --feat-fg: #FFFFFF; --feat-mute: rgba(255,255,255,.62);
   --shadow: 0 1px 2px rgba(10,10,12,.03), 0 10px 30px rgba(10,10,12,.05);
   --radius: 24px; --ease: cubic-bezier(.22,1,.36,1);
@@ -21,7 +21,7 @@
   --danger: #FF6B6F; --danger-soft: rgba(229,72,77,.16);
   --green: #3FCB7A; --green-soft: rgba(63,203,122,.14); --purple-soft: rgba(110,86,207,.2); --purple: #9B87F5;
   --cyan: #4CB6E8; --cyan-soft: rgba(28,142,196,.18); --yellow: #E8B53A; --yellow-soft: rgba(201,138,4,.18);
-  --feat-bg: linear-gradient(135deg, #FAFAFA 0%, #E4E4E7 60%, #F4F4F5 100%); --feat-fg: #121214; --feat-mute: rgba(18,18,20,.6);
+  --feat-bg: linear-gradient(135deg, #2A2A30 0%, #3B3B43 55%, #26262B 100%); --feat-fg: #FFFFFF; --feat-mute: rgba(255,255,255,.66);
   --shadow: 0 0 0 1px rgba(255,255,255,.03);
   --tooltip-bg: #FFFFFF; --tooltip-fg: #121214;
   color-scheme: dark;
@@ -641,7 +641,6 @@ b, strong { font-weight: 700; }
 .op-grid > .card:first-child .progress i { background: var(--feat-fg); }
 .dash .stats > .stat:first-child .stat-pill { background: rgba(127,127,127,.18); color: var(--feat-fg); }
 .dash .stats > .stat:first-child .stat-pill span { background: var(--feat-fg); color: var(--on-accent); }
-[data-theme="dark"] .dash .stats > .stat:first-child .stat-pill span { color: #fff; background: #121214; }
 .stat[data-act]:hover { border-color: transparent; box-shadow: 0 16px 40px rgba(10,10,12,.09); }
 
 /* ---------- Ícones e chips monocromáticos ---------- */
@@ -811,7 +810,6 @@ b, strong { font-weight: 700; }
 .paid-wrap { margin: 20px 0 16px; }
 .pop-alert { padding-bottom: 20px; }
 .dash .stats > .stat:first-child .stat-pill span { background: var(--feat-fg); color: #121214; }
-[data-theme="dark"] .dash .stats > .stat:first-child .stat-pill span { background: #121214; color: #fff; }
 @media (max-width: 900px) {
   table.rt td.act { position: static; grid-column: 1 / -1; order: 99; padding-top: 6px; }
   table.rt td.act .row-actions { justify-content: flex-end; }
@@ -828,3 +826,27 @@ b, strong { font-weight: 700; }
 [data-theme="dark"] .hero-body small { color: rgba(255,255,255,.62); }
 [data-theme="dark"] .hero-strip { background: rgba(255,255,255,.06); color: #fff; }
 [data-theme="dark"] .hero-strip .go { background: #fff; color: #121214; }
+
+/* destaque sempre escuro com texto claro (contraste garantido nos dois temas) */
+[data-theme="dark"] .dash .stats > .stat:first-child, [data-theme="dark"] .op-grid > .card:first-child, [data-theme="dark"] .sum-chip.total, [data-theme="dark"] .timer-card { box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 14px 34px rgba(0,0,0,.45); }
+.op-grid > .card:first-child, .op-grid > .card:first-child .big-num, .op-grid > .card:first-child b, .dash .stats > .stat:first-child strong, .sum-chip.total b { color: var(--feat-fg); }
+.hero, .hero-body b { color: #fff; }
+
+/* contraste garantido */
+.timer-card .btn { background: #fff; color: #121214; }
+.pay-chip { color: color-mix(in srgb, var(--c) 72%, #000); }
+[data-theme="dark"] .pay-chip { color: color-mix(in srgb, var(--c) 70%, #fff); }
+.row-actions .pay-btn { background: #17804A !important; }
+.notif-ask p { color: var(--text2); }
+
+/* atalho de comissões na tela inicial do chefe */
+.com-short { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; background: var(--card); border-radius: 22px; padding: 14px 16px; margin-bottom: 18px; box-shadow: var(--shadow); transition: transform .2s var(--ease), box-shadow .2s; }
+[data-theme="dark"] .com-short { border: 1px solid var(--line); }
+.com-short:hover { transform: translateY(-2px); box-shadow: 0 16px 40px rgba(10,10,12,.09); }
+.com-short:active { transform: scale(.98); }
+.com-short .cs-ic { width: 44px; height: 44px; border-radius: 14px; background: #17804A; color: #fff; display: grid; place-items: center; flex-shrink: 0; }
+.com-short .cs-txt { flex: 1; min-width: 0; }
+.com-short .cs-txt b { display: block; font-weight: 800; font-size: 15px; }
+.com-short .cs-txt small { display: block; color: var(--text2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.com-short .cs-go { display: inline-flex; align-items: center; gap: 6px; background: var(--accent); color: var(--on-accent); border-radius: 99px; padding: 8px 14px; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+.com-short .cs-go svg { width: 14px; height: 14px; }
