@@ -850,3 +850,8 @@ b, strong { font-weight: 700; }
 .com-short .cs-txt small { display: block; color: var(--text2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .com-short .cs-go { display: inline-flex; align-items: center; gap: 6px; background: var(--accent); color: var(--on-accent); border-radius: 99px; padding: 8px 14px; font-size: 12px; font-weight: 700; flex-shrink: 0; }
 .com-short .cs-go svg { width: 14px; height: 14px; }
+
+/* Novidades */
+.tut-tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--text2); background: var(--soft); padding: 5px 12px; border-radius: 99px; margin-bottom: 12px; }
+.tut-view { margin-top: 16px; }
+.tut-view svg { width: 14px; height: 14px; }

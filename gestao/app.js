@@ -344,7 +344,7 @@ function render() {
   $('#root').innerHTML = me ? appHtml() : loginHtml();
   if (me && S.renderedView !== S.view) { const m = $('.main'); if (m) m.classList.add('view-anim'); S.renderedView = S.view; }
   if (!me) { S.renderedView = null; S.askedNotif = false; const na = document.querySelector('.notif-ask'); if (na) na.remove(); }
-  else if (!S.askedNotif) { S.askedNotif = true; setTimeout(maybeAskNotif, 1800); }
+  else if (!S.askedNotif) { S.askedNotif = true; setTimeout(maybeNews, 900); setTimeout(maybeAskNotif, 1800); }
   if (keep) {
     const el = document.getElementById(keep.id);
     if (el && el !== document.body) { el.focus(); try { if (keep.s != null) el.setSelectionRange(keep.s, keep.e); } catch (e) { /* select */ } }
@@ -450,6 +450,7 @@ function navFor() {
   const n = unreadCount();
   const other = [
     { v: 'avisos', l: 'Avisos', i: 'bell', badge: n || '', hot: true },
+    { act: 'news', l: 'Novidades', i: 'award' },
     { act: 'tutorial', l: 'Tutorial', i: 'help' },
     { v: 'ajustes', l: 'Ajustes', i: 'settings' },
   ];
@@ -1046,7 +1047,7 @@ function ajustesHtml() {
     </div></div>`;
   const notifCard = `<div class="card"><div class="card-h"><h3>Notificações</h3>${ic('bell')}</div>
     <p style="color:var(--muted);font-size:13px;line-height:1.6;margin-bottom:14px">${perm === 'granted' ? '✅ Ativadas neste aparelho.' : perm === 'denied' ? 'Bloqueadas. Libere nas configurações do navegador para este site.' : perm === 'unsupported' ? 'No iPhone: Compartilhar › <b>Adicionar à Tela de Início</b>, abra pelo ícone e ative aqui.' : 'Receba avisos de entradas, metas, tarefas e recados.'}</p>
-    <div class="toolbar">${perm === 'default' ? `<button class="btn primary" data-act="enableNotif">${ic('bell')} Ativar notificações</button>` : ''}${perm === 'granted' ? `<button class="btn" data-act="testNotif">${ic('send')} Testar</button>` : ''}<button class="btn" data-act="tutorial">${ic('help')} Ver tutorial</button></div></div>`;
+    <div class="toolbar">${perm === 'default' ? `<button class="btn primary" data-act="enableNotif">${ic('bell')} Ativar notificações</button>` : ''}${perm === 'granted' ? `<button class="btn" data-act="testNotif">${ic('send')} Testar</button>` : ''}<button class="btn" data-act="news">${ic('award')} Novidades</button><button class="btn" data-act="tutorial">${ic('help')} Ver tutorial</button></div></div>`;
   if (!chefe) {
     return `<div class="page-title"><div><h1>Ajustes</h1><p>Aparência, notificações e ajuda</p></div></div>
     <div class="two-col">${themeCard}${notifCard}
@@ -1489,22 +1490,54 @@ const TUTORIAL = {
     ['bell', '#F2522E', 'Avisos', 'Receba alertas de entrada, saída, meta batida e tarefas. Envie recados para a equipe em <b>Avisos</b>.'],
   ],
 };
-function tutorial(step = 0) {
+// Novidades: aparece uma vez para cada pessoa quando NEWS_VER muda
+const NEWS_VER = '2026-12-comissoes';
+const newsSeen = () => localStorage.getItem('gestao.news.' + me.id) === NEWS_VER;
+const markNews = () => localStorage.setItem('gestao.news.' + me.id, NEWS_VER);
+const NEWS = () => ({
+  chefe: [
+    ['award', '#141416', 'Novidades no sistema ✨', 'Veja em 1 minuto o que mudou: <b>comissões com Pix</b>, <b>QR Code para o cliente</b>, correção de atendimentos, foto do corte e o visual novo.'],
+    ['dollar', '#17804A', 'Comissões', `Toque no cartão verde <b>Comissões</b> no Início, ou em <b>Mais › Atividade › Comissões</b>. Cada barbeiro ganha <b>${defaultRate()}% de cada serviço</b>, contando desde ${fmtDate(comStart())}.`, 'comissoes'],
+    ['calendar', '#1C8EC4', 'Hoje, Semana ou Mês', 'Escolha o período no topo da aba. <b>Falta pagar</b> mostra só o que falta daquele período. Use <b>Semana</b> no dia a dia e <b>Mês</b> para o fechamento.'],
+    ['send', '#17804A', 'Pagar o barbeiro pelo Pix', 'Toque em <b>Pagar</b>, marque os dias e o sistema gera o <b>Pix copia e cola</b> e o QR Code com a chave do barbeiro. Pague no app do banco e toque em <b>Já paguei</b>: fica registrado com dia e hora, e o barbeiro recebe um aviso.'],
+    ['pix', '#1C8EC4', 'QR Code para o cliente', 'Cadastre a chave Pix da barbearia em <b>Ajustes › Pix da barbearia</b>. Quando o barbeiro escolher PIX, aparece o QR Code com o valor do serviço, e o dinheiro cai direto na sua conta.', 'ajustes'],
+    ['edit', '#6E56CF', 'Corrigir atendimentos', 'Em <b>Atendimentos</b>, o lápis corrige valor, serviço, barbeiro, horário e pagamento. Se o barbeiro lançou depois, aparece <b>“lançado às…”</b> embaixo do horário.'],
+    ['camera', '#D6409F', 'Foto do corte', 'Depois de finalizar, o barbeiro pode fotografar o cliente com o corte pronto. A foto aparece na lista e é <b>apagada sozinha depois de 24 horas</b>. Dá para desligar em Ajustes.'],
+    ['bell', '#141416', 'Alertas e visual novo', 'Toque em <b>Permitir</b> para receber os alertas na hora. O botão da <b>lua</b>, no topo, troca entre tema claro e escuro.'],
+  ],
+  operador: [
+    ['award', '#141416', 'Novidades no sistema ✨', 'Veja em 1 minuto o que mudou: <b>sua comissão</b>, <b>QR Code Pix</b>, horário do atendimento, foto do corte e o visual novo.'],
+    ['dollar', '#17804A', 'Sua comissão', `No Início aparece <b>Minha comissão hoje</b>: você ganha <b>${defaultRate()}% de cada serviço</b>. Em <b>Mais › Minhas comissões</b> você vê cada corte, o que já recebeu e o que falta receber.`, 'comissoes'],
+    ['key', '#1C8EC4', 'Cadastre a sua chave Pix', 'Em <b>Ajustes › Minha chave Pix</b>. É para onde o chefe envia a sua comissão. Quando ele pagar, você recebe um aviso.', 'ajustes'],
+    ['pix', '#1C8EC4', 'QR Code para o cliente', 'Ao escolher <b>PIX</b> no pagamento, aparece o QR Code com o valor certo. Mostre ao cliente e <b>confira no banco</b> antes de tocar em Finalizar.'],
+    ['clock', '#C98A04', 'Esqueceu de lançar na hora?', 'Na tela de pagamento, toque em <b>Foi mais cedo</b> e escolha o horário em que o cliente foi atendido. Assim nada fica com o horário errado.'],
+    ['camera', '#D6409F', 'Foto do corte', 'Depois de finalizar, tire uma foto do cliente com o corte pronto, ou toque em <b>Pular</b>. As fotos são apagadas sozinhas depois de 24 horas.'],
+    ['bell', '#141416', 'Alertas', 'Toque em <b>Permitir</b> para receber recados do chefe, tarefas e o aviso quando a sua comissão for paga. O botão da <b>lua</b> troca o tema claro/escuro.'],
+  ],
+});
+function tutorial(step = 0, kind = 'base') {
   const role = me.role === 'chefe' ? 'chefe' : 'operador';
-  const steps = TUTORIAL[role];
-  const [icon, color, title, text] = steps[step];
+  const steps = (kind === 'novo' ? NEWS() : TUTORIAL)[role];
+  const [icon, color, title, text, view] = steps[step];
   const last = step === steps.length - 1;
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
   openModal(`<div class="tut"><div class="tut-step">
       <div class="tut-ic" style="--c:${color}">${ic(icon)}</div>
+      ${kind === 'novo' ? `<span class="tut-tag">${step === 0 ? 'Atualização' : `Novidade ${step} de ${steps.length - 1}`}</span>` : ''}
       <h3>${title}</h3><p>${text}</p>
+      ${view ? `<button class="btn sm tut-view" data-act="tutView" data-v="${view}" data-kind="${kind}">Ver agora ${ic('arrow')}</button>` : ''}
       ${last && perm === 'default' ? `<button class="btn" style="margin-top:16px" data-act="enableNotif">${ic('bell')} Ativar notificações</button>` : ''}
     </div>
     <div class="tut-dots">${steps.map((_, i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div>
     <div class="tut-f">
-      ${step > 0 ? `<button class="btn" data-act="tutGo" data-k="${step - 1}">${ic('back')} Voltar</button>` : `<button class="btn" data-act="tutEnd">Pular</button>`}
-      ${last ? `<button class="btn primary" data-act="tutEnd">${ic('check')} Começar</button>` : `<button class="btn primary" data-act="tutGo" data-k="${step + 1}">Próximo ${ic('arrow')}</button>`}
+      ${step > 0 ? `<button class="btn" data-act="tutGo" data-k="${step - 1}" data-kind="${kind}">${ic('back')} Voltar</button>` : `<button class="btn" data-act="tutEnd" data-kind="${kind}">Pular</button>`}
+      ${last ? `<button class="btn primary" data-act="tutEnd" data-kind="${kind}">${ic('check')} ${kind === 'novo' ? 'Entendi' : 'Começar'}</button>` : `<button class="btn primary" data-act="tutGo" data-k="${step + 1}" data-kind="${kind}">Próximo ${ic('arrow')}</button>`}
     </div></div>`);
+}
+function maybeNews() {
+  if (!me || $('#modalBg') || newsSeen()) return;
+  if (!localStorage.getItem('gestao.tut.' + me.id)) return; // quem é novo vê o tutorial completo primeiro
+  tutorial(0, 'novo');
 }
 
 /* ============================== AÇÕES ============================== */
@@ -1535,8 +1568,10 @@ const A = {
 
   /* tutorial */
   tutorial() { S.menuOpen = false; S.sideOpen = false; render(); tutorial(0); },
-  tutGo(el) { tutorial(Number(el.dataset.k)); },
-  tutEnd() { localStorage.setItem('gestao.tut.' + me.id, '1'); closeModal(); },
+  tutGo(el) { tutorial(Number(el.dataset.k), el.dataset.kind || 'base'); },
+  tutEnd(el) { if (el?.dataset?.kind !== 'novo') localStorage.setItem('gestao.tut.' + me.id, '1'); markNews(); closeModal(); },
+  tutView(el) { if (el.dataset.kind === 'novo') markNews(); else localStorage.setItem('gestao.tut.' + me.id, '1'); closeModal(true); S.view = el.dataset.v; S.sideOpen = false; render(); },
+  news() { S.menuOpen = false; S.sideOpen = false; render(); tutorial(0, 'novo'); },
 
   /* atendimento: serviço → pagamento → finalizar */
   quick(el) {
@@ -2061,6 +2096,7 @@ function loginAs(u) {
   S.login = { step: 'home', role: '', pin: '', msg: '' };
   render();
   if (!localStorage.getItem('gestao.tut.' + u.id)) setTimeout(() => { if (me === u && !$('#modalBg')) tutorial(0); }, 500);
+  else if (!newsSeen()) setTimeout(() => { if (me === u) maybeNews(); }, 700);
   else toast(started ? `Bom trabalho, ${firstName(u)}! Entrada registrada às ${hm(openShift(u.id).in)}` : `Bem-vindo(a), ${firstName(u)}!`);
 }
 function logout() {
