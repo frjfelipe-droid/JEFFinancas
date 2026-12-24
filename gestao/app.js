@@ -548,7 +548,7 @@ function atendTable(list, { showUser = true, showDate = true } = {}) {
   return `<div class="tbl-wrap"><table class="rt">
     <thead><tr>${showDate ? '<th>Data</th>' : ''}<th>Hora</th>${showUser ? '<th>Barbeiro</th>' : ''}<th>Serviço</th><th>Pagamento</th><th>Valor</th><th></th></tr></thead>
     <tbody>${list.map((a) => { const u = userById(a.userId); const s = svcById(a.serviceId); return `<tr>
-      ${showDate ? `<td data-label="Data">${fmtDate(a.date)}</td>` : ''}<td data-label="Hora"><b style="font-weight:600">${esc(a.time)}</b></td>
+      ${showDate ? `<td data-label="Data">${fmtDate(a.date)}</td>` : ''}<td data-label="Hora"><b style="font-weight:600">${esc(a.time)}</b>${a.regAt && me.role === 'chefe' ? `<small class="reg-at">lançado às ${hm(a.regAt)}</small>` : ''}</td>
       ${showUser ? `<td data-label="Barbeiro"><div class="person">${avatar(u, 'sm')}${esc(u?.name || 'Removido')}</div></td>` : ''}
       <td data-label="Serviço" class="${showUser ? '' : 'full'}">${esc(s?.emoji || '')} ${esc(a.serviceName || s?.name || '—')}${a.by && a.by !== a.userId ? ' <small style="color:var(--muted)">(chefe)</small>' : ''}${hasPhoto(a) ? ` <button class="ph-thumb" data-act="viewPhoto" data-id="${a.id}" title="Ver foto"><img src="${esc(photoUrl(a))}" alt="" loading="lazy"></button>` : canPhoto(a) && !a.photoExpired && db.settings.fotoCorte !== false ? ` <button class="ph-add" data-act="addPhoto" data-id="${a.id}" title="Adicionar foto">${ic('camera')}</button>` : ''}${me.role === 'chefe' && prevSame(a) ? ' <span class="chip ajustar plain" title="Mesmo barbeiro e serviço com menos de 2 minutos de diferença">repetido?</span>' : ''}</td>
       <td data-label="Pagamento">${payChip(a.pay)}</td>
@@ -1258,6 +1258,8 @@ function paySheet(s) {
     ${last ? `<div class="closed-note">${ic('alert')}<span>Você já registrou <b>${esc(s.name)}</b> às ${esc(last.time)} (${ago(last.at)}). Só continue se for <b>outro cliente</b>.</span></div>` : ''}
     <div class="pay-q">Como o cliente pagou?</div>
     <div class="pay-grid">${Object.entries(PAY).map(([k, p]) => `<button class="pay-opt" data-act="pickPay" data-k="${k}" style="--c:${p.color}"><span class="tick">${ic('check')}</span><span class="pic">${ic(p.icon)}</span><b>${p.label}</b><small>${p.sub}</small></button>`).join('')}</div>
+    <div class="when-row"><span>Horário do atendimento</span><div class="seg"><button class="on" data-act="whenNow">Agora</button><button data-act="whenEarlier">Foi mais cedo</button></div></div>
+    <div id="whenBox" class="when-box" hidden><input type="time" class="input" id="whenTime" value="${nowTime()}" max="${nowTime()}"><small>Use quando estiver lançando um atendimento que já terminou.</small></div>
     <div id="pixSlot" data-price="${Number(s.price) || 0}"></div>
     <button class="btn primary block lg" id="payGo" data-act="finishAtend" data-id="${s.id}" disabled>${ic('check')} Finalizar serviço</button>`);
 }
@@ -1487,9 +1489,18 @@ const A = {
   finishAtend(el) {
     const s = svcById(el.dataset.id);
     if (!s || !S.pay || finishing) return;
-    finishing = true;
     const now = Date.now();
-    const a = { id: uid(), userId: me.id, serviceId: s.id, serviceName: s.name, price: Number(s.price) || 0, com: rateFor(me.id, s.id), pay: S.pay, date: today(), time: nowTime(), at: now, by: me.id };
+    let time = nowTime(), at = now;
+    const wb = $('#whenBox');
+    if (wb && !wb.hidden) {
+      const tv = val('whenTime');
+      if (!tv) return toast('Escolha o horário do atendimento', 'err');
+      if (toMin(tv) > toMin(nowTime())) return toast('O horário não pode ser depois de agora', 'err');
+      time = tv; at = parseISO(today()).getTime() + toMin(tv) * 60000 + (now % 60000);
+    }
+    finishing = true;
+    const a = { id: uid(), userId: me.id, serviceId: s.id, serviceName: s.name, price: Number(s.price) || 0, com: rateFor(me.id, s.id), pay: S.pay, date: today(), time, at, by: me.id };
+    if (at !== now) a.regAt = now;
     db.atend.push(a);
     startShift(me);
     const sh = openShift(me.id); if (sh) sh.lastSeen = now;
@@ -1584,6 +1595,8 @@ const A = {
     const r = { hoje: [t, t], ontem: [addDays(t, -1), addDays(t, -1)], 7: [addDays(t, -6), t], mes: [monthStart(), t] }[k];
     S.atFilter.from = r[0]; S.atFilter.to = r[1]; render();
   },
+  whenNow(el) { $$('.when-row .seg button').forEach((b) => b.classList.toggle('on', b === el)); const b = $('#whenBox'); if (b) b.hidden = true; },
+  whenEarlier(el) { $$('.when-row .seg button').forEach((b) => b.classList.toggle('on', b === el)); const b = $('#whenBox'); if (b) { b.hidden = false; const t = $('#whenTime'); t.max = nowTime(); t.focus(); } },
   /* comissões */
   comPeriod(el) { S.com.period = el.dataset.k; render(); },
   comDetail(el) {
