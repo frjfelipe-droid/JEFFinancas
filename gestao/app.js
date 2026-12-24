@@ -214,7 +214,38 @@ function showSystemNotif(n) {
 function onRemoteNotif(n) {
   if (!notifForMe(n) || Date.now() - n.at > 15 * 60000) return;
   showSystemNotif(n);
-  toast(`${n.title}${n.body ? ' · ' + n.body : ''}`, '', `<button class="toast-btn" data-act="go" data-v="avisos">Ver</button>`, 6000);
+  popAlert(n);
+}
+function popAlert(n) {
+  const old = document.querySelector('.pop-alert'); if (old) old.remove();
+  const [i, c] = NOTIF_STYLE[n.kind] || NOTIF_STYLE.msg;
+  const el = document.createElement('div');
+  el.className = 'pop-alert'; el.setAttribute('role', 'status');
+  el.innerHTML = `<div class="pa-ic" style="--c:${c}">${ic(i)}</div><div class="pa-body"><b>${esc(n.title)}</b>${n.body ? `<p>${esc(n.body)}</p>` : ''}<small>${esc(db.settings.company)} · agora</small></div><button class="pa-x" aria-label="Fechar">${ic('x')}</button><div class="pa-bar"><i></i></div>`;
+  const hide = () => { if (!el.isConnected || el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => el.remove(), 350); };
+  el.addEventListener('click', (e) => { hide(); if (!e.target.closest('.pa-x') && me) { S.view = 'avisos'; render(); } });
+  document.body.appendChild(el);
+  if (navigator.vibrate) navigator.vibrate(20);
+  setTimeout(hide, 6000);
+}
+// convite animado para ativar os alertas
+function maybeAskNotif() {
+  if (!me || !('Notification' in window) || Notification.permission !== 'default') return;
+  if (document.querySelector('.notif-ask') || $('#modalBg')) { setTimeout(maybeAskNotif, 4000); return; }
+  const k = 'gestao.notifAsk.' + me.id;
+  if (Date.now() - Number(localStorage.getItem(k) || 0) < 2 * 86400000) return;
+  const el = document.createElement('div');
+  el.className = 'notif-ask';
+  el.innerHTML = `<div class="na-top"><div class="na-ic">${ic('bell')}</div><div style="min-width:0"><b>Ativar alertas?</b><p>${me.role === 'chefe' ? 'Saiba na hora quando um barbeiro entrar, bater a meta ou registrar atendimentos.' : 'Receba recados do chefe, tarefas e aviso quando sua comissão for paga.'}</p></div></div>
+    <div class="na-f"><button class="btn" data-na="later">Agora não</button><button class="btn primary" data-na="ok">${ic('bell')} Permitir</button></div>`;
+  const hide = () => { el.classList.add('out'); setTimeout(() => el.remove(), 350); };
+  el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-na]'); if (!b) return;
+    localStorage.setItem(k, String(Date.now()));
+    hide();
+    if (b.dataset.na === 'ok') await A.enableNotif();
+  });
+  document.body.appendChild(el);
 }
 
 /* ---------- Horário de funcionamento e ponto ---------- */
@@ -282,7 +313,7 @@ let finishing = false;
 const getTheme = () => localStorage.getItem('gestao.theme') || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 function applyTheme(t) {
   document.documentElement.dataset.theme = t;
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#0D0E10' : '#F1F3F7';
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#0B0B0C' : '#ECECEE';
 }
 applyTheme(getTheme());
 
@@ -312,7 +343,8 @@ function render() {
   const keep = a && a.id ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
   $('#root').innerHTML = me ? appHtml() : loginHtml();
   if (me && S.renderedView !== S.view) { const m = $('.main'); if (m) m.classList.add('view-anim'); S.renderedView = S.view; }
-  if (!me) S.renderedView = null;
+  if (!me) { S.renderedView = null; S.askedNotif = false; const na = document.querySelector('.notif-ask'); if (na) na.remove(); }
+  else if (!S.askedNotif) { S.askedNotif = true; setTimeout(maybeAskNotif, 1800); }
   if (keep) {
     const el = document.getElementById(keep.id);
     if (el && el !== document.body) { el.focus(); try { if (keep.s != null) el.setSelectionRange(keep.s, keep.e); } catch (e) { /* select */ } }
@@ -549,7 +581,7 @@ function atendTable(list, { showUser = true, showDate = true } = {}) {
     <thead><tr>${showDate ? '<th>Data</th>' : ''}<th>Hora</th>${showUser ? '<th>Barbeiro</th>' : ''}<th>Serviço</th><th>Pagamento</th><th>Valor</th><th></th></tr></thead>
     <tbody>${list.map((a) => { const u = userById(a.userId); const s = svcById(a.serviceId); return `<tr>
       ${showDate ? `<td data-label="Data">${fmtDate(a.date)}</td>` : ''}<td data-label="Hora"><b style="font-weight:600">${esc(a.time)}</b>${a.regAt && me.role === 'chefe' ? `<small class="reg-at">lançado às ${hm(a.regAt)}</small>` : ''}</td>
-      ${showUser ? `<td data-label="Barbeiro"><div class="person">${avatar(u, 'sm')}${esc(u?.name || 'Removido')}</div></td>` : ''}
+      ${showUser ? `<td data-label="Barbeiro"><div class="person">${avatar(u, 'sm')}<span class="pn">${esc(u?.name || 'Removido')}</span></div></td>` : ''}
       <td data-label="Serviço" class="${showUser ? '' : 'full'}">${esc(s?.emoji || '')} ${esc(a.serviceName || s?.name || '—')}${a.by && a.by !== a.userId ? ' <small style="color:var(--muted)">(chefe)</small>' : ''}${hasPhoto(a) ? ` <button class="ph-thumb" data-act="viewPhoto" data-id="${a.id}" title="Ver foto"><img src="${esc(photoUrl(a))}" alt="" loading="lazy"></button>` : canPhoto(a) && !a.photoExpired && db.settings.fotoCorte !== false ? ` <button class="ph-add" data-act="addPhoto" data-id="${a.id}" title="Adicionar foto">${ic('camera')}</button>` : ''}${me.role === 'chefe' && prevSame(a) ? ' <span class="chip ajustar plain" title="Mesmo barbeiro e serviço com menos de 2 minutos de diferença">repetido?</span>' : ''}</td>
       <td data-label="Pagamento">${payChip(a.pay)}</td>
       <td data-label="Valor">${a.price ? fmtBRL(a.price) : '—'}</td>
@@ -1078,7 +1110,17 @@ function openModal(html, wide = false) {
   const f = bg.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea');
   if (f && !isMobile()) setTimeout(() => f.focus(), 40);
 }
-function closeModal(silent) { const m = $('#modalBg'); if (m) m.remove(); if (!silent && renderLater) { renderLater = false; render(); } }
+function closeModal(silent) {
+  const m = $('#modalBg');
+  if (m) {
+    m.removeAttribute('id');
+    if (silent || matchMedia('(prefers-reduced-motion: reduce)').matches) m.remove();
+    else { m.classList.add('closing'); setTimeout(() => m.remove(), 260); }
+  }
+  if (!silent && renderLater) { renderLater = false; render(); }
+}
+const burst = () => ['#1F9D55', '#141416', '#C98A04', '#1C8EC4', '#D6409F', '#1F9D55', '#8A8A93', '#141416'].map((c, i) => { const ang = (i / 8) * Math.PI * 2; return `<i style="--c:${c};--x:${Math.round(Math.cos(ang) * 90)}px;--y:${Math.round(Math.sin(ang) * 46)}px"></i>`; }).join('');
+const paidHtml = (title, amount, sub, label = 'Pago') => `<div class="success"><div class="circle"><svg viewBox="0 0 52 52"><path d="M14 27l8 8 16-17"/></svg></div><h3>${title}</h3>${amount ? `<span class="amount">${amount}</span>` : ''}<div class="paid-wrap">${burst()}<span class="paid-stamp">${ic('check')} ${label}</span></div><p>${sub}</p></div>`;
 const modalHead = (t) => `<div class="modal-h"><h3>${t}</h3><button class="more" data-act="closeModal">${ic('x')}</button></div>`;
 function ask(text, okLabel = 'Confirmar', danger = false) {
   return new Promise((res) => {
@@ -1232,8 +1274,8 @@ function photoStep(a, after) {
   const m = $('#modalBg .modal');
   if (after && m) m.innerHTML = html; else openModal(html);
 }
-function finishDone(a, extra = '') {
-  closeModal(true); renderLater = false; render();
+function finishDone(a, extra = '', keepModal = false) {
+  if (keepModal) renderLater = true; else { closeModal(true); renderLater = false; render(); }
   const b = document.getElementById('q_' + a.serviceId); if (b) { b.classList.add('done'); setTimeout(() => b.classList.remove('done'), 900); }
   const u = userById(a.userId); const n = atendOf(a.userId, a.date, a.date).length;
   toast(`${a.serviceName} · ${PAY[a.pay]?.label || ''} · ${n}/${metaDia(u)} hoje${n === metaDia(u) ? ' 🎉 Meta batida!' : ''}${extra}`, '', `<button class="toast-btn" data-act="undoAtend" data-id="${a.id}">Desfazer</button>`, 8000);
@@ -1511,13 +1553,14 @@ const A = {
     }
     save();
     if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
-    const modal = $('#modalBg .modal');
-    if (modal) modal.innerHTML = `<div class="success"><div class="circle"><svg viewBox="0 0 52 52"><path d="M14 27l8 8 16-17"/></svg></div><h3>Serviço finalizado!</h3><p>${esc(s.name)} · ${PAY[a.pay].label} · ${a.time}</p><b class="cnt">${n} de ${metaDia(me)} hoje</b></div>`;
+    const bg = $('#modalBg'), modal = bg && bg.querySelector('.modal');
+    if (modal) modal.innerHTML = paidHtml('Serviço finalizado!', a.price ? fmtBRL(a.price) : '', `${esc(s.name)} · ${PAY[a.pay].label} · ${a.time}<br><b class="cnt">${n} de ${metaDia(me)} hoje</b>`, `Pago <small>${PAY[a.pay].label}</small>`);
     setTimeout(() => {
       finishing = false;
-      if (db.settings.fotoCorte !== false && $('#modalBg')) { photoStep(a, true); return; }
-      finishDone(a);
-    }, 1100);
+      const same = bg && $('#modalBg') === bg;
+      if (same && db.settings.fotoCorte !== false) { photoStep(a, true); return; }
+      finishDone(a, '', !same && !!$('#modalBg'));
+    }, 1800);
   },
   photoSkip(el) { const a = db.atend.find((x) => x.id === el.dataset.id); S.photo = null; if (el.dataset.after && a) finishDone(a); else closeModal(); },
   addPhoto(el) { const a = db.atend.find((x) => x.id === el.dataset.id); if (a && canPhoto(a)) photoStep(a, false); },
@@ -1626,7 +1669,11 @@ const A = {
     db.payouts.push({ id: uid(), userId: u.id, amount, date: today(), at: Date.now(), by: me.id });
     addAct(`pagou ${fmtBRL(amount)} de comissão para ${firstName(u)}`);
     notify(u.id, 'Comissão paga', `Você recebeu ${fmtBRL(amount)} de comissão.`, 'team');
-    save(); closeModal(); render(); toast(`Pagamento de ${fmtBRL(amount)} registrado`);
+    save(); render();
+    const modal = $('#modalBg .modal');
+    if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
+    if (modal) { modal.innerHTML = paidHtml('Comissão paga!', fmtBRL(amount), `Para ${esc(u.name)} · ${fmtDate(today())} às ${nowTime()}`); setTimeout(() => { if (modal.closest('#modalBg')) closeModal(); }, 2200); }
+    else toast(`Pagamento de ${fmtBRL(amount)} registrado`);
   },
   async delPayout(el) {
     const p = db.payouts.find((x) => x.id === el.dataset.id); if (!p) return;
