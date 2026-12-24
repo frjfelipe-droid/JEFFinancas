@@ -366,7 +366,8 @@ function avatar(u, size = '') {
 }
 const emptyBox = (icon, text) => `<div class="empty">${ic(icon)}<div>${text}</div></div>`;
 const progress = (v, max) => { const p = Math.min(100, Math.round((v / Math.max(1, max)) * 100)); return `<div class="progress"><i style="width:${p}%;${p >= 100 ? 'background:var(--green)' : ''}"></i></div>`; };
-const logo = () => `<div class="logo">${ic('scissors')}</div>`;
+const MB_MARK = '<svg viewBox="8 0 184 118" fill="currentColor" aria-hidden="true"><g class="crown"><path d="M78 36 L73.5 13 L89 24 L100 7 L111 24 L126.5 13 L122 36 Z"/><circle cx="73.5" cy="11" r="3"/><circle cx="100" cy="5" r="3.2"/><circle cx="126.5" cy="11" r="3"/></g><g class="mb"><path transform="translate(16.65 112)" d="M5.7 0.0V-70.0H25.1L53.1 -24.3H42.900000000000006L70.10000000000001 -70.0H89.5L89.7 0.0H68.2L68.0 -37.6H71.4L52.800000000000004 -6.300000000000001H42.400000000000006L23.0 -37.6H27.200000000000003V0.0ZM95.10000000000001 0.0V-70.0H132.5Q147.0 -70.0 153.9 -64.85Q160.8 -59.7 160.8 -51.7Q160.8 -46.400000000000006 157.85000000000002 -42.25Q154.9 -38.1 149.3 -35.7Q143.70000000000002 -33.300000000000004 135.5 -33.300000000000004L137.5 -38.7Q145.70000000000002 -38.7 151.65000000000003 -36.400000000000006Q157.60000000000002 -34.1 160.85000000000002 -29.75Q164.10000000000002 -25.400000000000002 164.10000000000002 -19.3Q164.10000000000002 -10.200000000000001 156.55 -5.1000000000000005Q149.0 0.0 134.5 0.0ZM118.30000000000001 -16.5H132.5Q136.4 -16.5 138.35000000000002 -17.9Q140.3 -19.3 140.3 -22.0Q140.3 -24.700000000000003 138.35000000000002 -26.1Q136.4 -27.5 132.5 -27.5H116.7V-43.1H129.3Q133.3 -43.1 135.15 -44.45Q137.0 -45.800000000000004 137.0 -48.300000000000004Q137.0 -50.900000000000006 135.15 -52.2Q133.3 -53.5 129.3 -53.5H118.30000000000001Z"/></g></svg>';
+const logo = () => `<div class="logo mb-logo">${MB_MARK}</div>`;
 const themeBtn = () => `<button class="icon-btn" data-act="toggleTheme" title="Mudar tema">${ic(getTheme() === 'dark' ? 'sun' : 'moon')}</button>`;
 
 /* ---------- LOGIN ---------- */
@@ -2520,6 +2521,13 @@ window.addEventListener('storage', (e) => {
 if (closeStaleShifts() | expirePhotos()) save();
 restoreSession();
 render();
+// abertura: a barra enche e o sistema entra
+(function hideSplash() {
+  const sp = document.getElementById('splash'); if (!sp) return;
+  const quick = window.__noSplash || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = quick ? 0 : Math.max(0, 2150 - performance.now());
+  setTimeout(() => { sp.classList.add('out'); setTimeout(() => sp.remove(), quick ? 0 : 600); }, wait);
+})();
 if (cloud) cloudPull().then(() => {
   if (closeStaleShifts()) save();
   if (me && me.role === 'chefe' && !db.services.length && ensureDefaultServices()) { save(); render(); }

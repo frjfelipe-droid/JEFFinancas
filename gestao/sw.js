@@ -1,6 +1,6 @@
 /* Service worker: rede primeiro, cache como reserva (funciona sem internet). */
-const CACHE = 'gestao-v10';
-const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'qrcode.js', 'fonts/montserrat.woff2', 'manifest.json', 'icon-192.png'];
+const CACHE = 'gestao-v11';
+const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'qrcode.js', 'fonts/montserrat.woff2', 'manifest.json', 'icon-192.png', 'icon-512.png', 'logo.svg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
